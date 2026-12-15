@@ -187,7 +187,7 @@ export async function issueOtp(userId: number, phone: string, purpose: "verify_p
   );
   const what = purpose === "verify_phone" ? "verify your number" : "reset your password";
   if (showDevOtp()) devOtps().set(`${userId}:${purpose}`, code);
-  await sendSms(phone, `Smart Khata: ${code} is your code to ${what}. It expires in ${OTP_MINUTES} minutes.`);
+  await sendSms(phone, `Smart Khata: ${code} is your code to ${what}. It expires in ${OTP_MINUTES} minutes.`, code);
   return code;
 }
 
