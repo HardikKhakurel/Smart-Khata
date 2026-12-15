@@ -1,36 +1,77 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+<p align="center"><img src="public/logo.svg" width="72" alt="Smart Khata logo" /></p>
+<h1 align="center">Smart Khata</h1>
+<p align="center">A digital <b>udharo / bahi khata</b> for local shops. Keep customer credit, supplier dues, payments and expenses in one place, and write entries the way you talk: <code>ram lai 500 udharo</code>.</p>
 
-## Getting Started
+---
 
-First, run the development server:
+![Dashboard](docs/screenshots/dashboard.png)
+
+| Customer ledger | Chat-style quick entry |
+| --- | --- |
+| ![Customer ledger](docs/screenshots/customer-ledger.png) | ![Quick entry](docs/screenshots/quick-entry.png) |
+
+## What it does
+
+- **Digital ledger (udhar &amp; jama)** for every customer and supplier: opening balance, debit and credit columns, running balance, reference numbers, notes and photo/PDF attachments.
+- **Chat-style quick entry** in English, Romanized Nepali or Devanagari: `sita le 1,200 tiryo esewa`, `राम लाई ५०० उधारो`, `hari 2k jama`. It shows a preview and asks before saving, and offers to create a new customer if the name is new.
+- **Honest records.** Balances follow one rule: *opening + credit given − payments received*. Entries are never deleted. Edits keep the old values and a reason, cancellations stay visible (struck through), and the audit log is append-only, enforced by database triggers.
+- **Dashboard** with money to receive and to pay, collections, udhar given, expenses and supplier payments for today, yesterday, this week, this month or any dates; daily collections, monthly in vs out, top dues and activity charts (each with a table view).
+- **Customers and suppliers**: search by name, number or ID, filter by owes / settled / advance / archived, sort by balance or activity, archive or delete (delete only when there is no history).
+- **Statements**: PDF, CSV for Excel, a printable ledger, and a read-only link to share on WhatsApp.
+- **Reminders** in English or Nepali by WhatsApp or SMS, logged on the customer.
+- **Accounts**: sign up with a mobile number, OTP verification, login, logout, forgot/reset password, profile, signed-in devices with remote sign-out, and several businesses under one account (name, logo, category, address, tax number, currency, language, opening hours).
+- **Nepali interface** for the main navigation and actions when the business language is नेपाली.
+
+## Tech
+
+The data layer (`src/lib/db.ts`) has two drivers behind one async API: a local SQLite file through Node's built-in `node:sqlite`, and [Turso](https://turso.tech) (hosted libSQL) when `TURSO_DATABASE_URL` is set. Receipts are stored in the database, so hosting needs no separate file storage.
+
+
+
+Next.js 16 (App Router, Server Actions) · React 19 · TypeScript · Tailwind CSS 4 · SQLite through Node's built-in `node:sqlite` (no native modules to compile) · Recharts · jsPDF · Zod. Passwords use scrypt; sessions are random tokens stored hashed; OTPs are hashed, rate-limited and expire in 10 minutes.
+
+## Run it
+
+Needs **Node.js 22.13 or newer** (Node 24 LTS recommended).
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+npm run seed      # optional: a demo shop with 90 days of entries
+npm run dev       # http://localhost:3005
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Demo login: **9800000000 / demo1234**.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+For a faster production build: `npm run build` then `npm start`.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+No SMS gateway is needed locally. Until you configure one in `.env.local` (see `.env.example`), OTP codes are printed in the terminal and shown on the screen.
 
-## Learn More
+## Project layout
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```
+db/001_init.sql            schema: users, sessions, OTPs, businesses, parties, transactions, expenses, reminders, audit_log
+src/lib/ledger.ts          balances, running ledger, create / edit / cancel with audit
+src/lib/quick-entry.ts     the English + Nepali entry parser
+src/lib/dashboard.ts       dashboard figures and chart series
+src/app/actions/           server actions (auth, business, ledger)
+src/app/(auth)/            signup, verify, login, forgot / reset password
+src/app/(app)/             dashboard, customers, suppliers, ledger, expenses, settings
+src/app/l/[token]          public read-only statement
+scripts/seed.mjs           demo data
+```
 
 ## Deploy on Vercel
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+1. Create a Turso database (or add the Turso integration from the Vercel Marketplace) and note its URL and auth token.
+2. Import this repository in Vercel and set `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN`.
+3. Optional demo data: run `npm run seed` locally with those two variables set; it copies the demo shop into the empty hosted database.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Without an SMS gateway, sign-up codes are shown on screen (fine for a demo). Set `SMS_PROVIDER` and `SHOW_DEV_OTP=false` for real use, and `SHOW_DEMO_LOGIN=false` to hide the demo login hint.
+
+## Roadmap
+
+Billing and invoices, products and inventory, and reports are next.
+
+---
+
+Built by **Software's For You**.

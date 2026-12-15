@@ -1,26 +1,96 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+/* ───────────── Smart Khata design tokens ───────────── */
+@theme {
+  --font-sans: var(--font-jakarta), var(--font-devanagari), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, monospace;
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+  /* Ink: deep navy used for primary surfaces and text */
+  --color-ink-950: #060e1d;
+  --color-ink-900: #0b1b33;
+  --color-ink-800: #132845;
+  --color-ink-700: #1e3a5f;
+  --color-ink-600: #36527a;
+  --color-ink-500: #5a7294;
+  --color-ink-400: #8697b0;
+  --color-ink-300: #b4c0d0;
+  --color-ink-200: #d7dee8;
+  --color-ink-100: #e9edf3;
+  --color-ink-50:  #f4f6f9;
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+  /* Jama / money in / positive */
+  --color-jama-700: #046c4e;
+  --color-jama-600: #057a55;
+  --color-jama-500: #0e9f6e;
+  --color-jama-400: #31c48d;
+  --color-jama-100: #def7ec;
+  --color-jama-50:  #f0fbf6;
+
+  /* Udhar / dues / outstanding: a soft red, never alarming */
+  --color-udhar-700: #b42f3a;
+  --color-udhar-600: #cc3e48;
+  --color-udhar-500: #e0565f;
+  --color-udhar-100: #fde6e7;
+  --color-udhar-50:  #fff4f4;
+
+  /* Accent for highlights (saffron, a nod to the red-cloth bahi khata) */
+  --color-saffron-500: #f2a93b;
+  --color-saffron-100: #fdf0d9;
+
+  --color-canvas: #f5f6f8;
+
+  --radius-card: 1.125rem;
+  --shadow-card: 0 1px 2px rgb(11 27 51 / 0.04), 0 4px 16px -4px rgb(11 27 51 / 0.06);
+  --shadow-lift: 0 2px 4px rgb(11 27 51 / 0.05), 0 12px 32px -8px rgb(11 27 51 / 0.14);
+
+  --animate-rise: rise 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-fade: fade 0.25s ease-out both;
+  --animate-pop: pop 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes fade {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes pop {
+    from { opacity: 0; transform: scale(0.97) translateY(4px); }
+    to { opacity: 1; transform: none; }
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+html { background: var(--color-canvas); color: var(--color-ink-900); }
+body { font-feature-settings: "tnum" 1, "cv11" 1; -webkit-font-smoothing: antialiased; }
+
+::selection { background: var(--color-jama-100); color: var(--color-ink-900); }
+
+.num { font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+
+/* Ledger paper texture for the hero + public statement */
+.paper {
+  background-image:
+    linear-gradient(to right, rgb(224 86 95 / 0.18) 1px, transparent 1px),
+    repeating-linear-gradient(to bottom, transparent 0, transparent 31px, rgb(11 27 51 / 0.05) 31px, rgb(11 27 51 / 0.05) 32px);
+  background-size: 100% 100%, 100% 32px;
+  background-position: 56px 0, 0 0;
+  background-repeat: no-repeat, repeat;
+}
+
+.stagger > * { animation: var(--animate-rise); }
+.stagger > *:nth-child(2) { animation-delay: 40ms; }
+.stagger > *:nth-child(3) { animation-delay: 80ms; }
+.stagger > *:nth-child(4) { animation-delay: 120ms; }
+.stagger > *:nth-child(5) { animation-delay: 160ms; }
+.stagger > *:nth-child(6) { animation-delay: 200ms; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+@media print {
+  html, body { background: white !important; }
+  .no-print { display: none !important; }
+  .print-plain { box-shadow: none !important; border: 0 !important; }
+  @page { margin: 14mm; }
 }

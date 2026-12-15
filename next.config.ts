@@ -1,9 +1,12 @@
 import type { NextConfig } from "next";
 
+// Smart Khata is fully per-user and dynamic, so Cache Components stays off.
 const nextConfig: NextConfig = {
-  /* config options here */
-  cacheComponents: true,
-  partialPrefetching: true,
+  experimental: {
+    serverActions: { bodySizeLimit: "4.5mb" }, // receipt photos and logos
+  },
+  // SQL migrations are read from /db at runtime; ship them with the server functions.
+  outputFileTracingIncludes: { "/**/*": ["./db/**/*"] },
   turbopack: {
     rules: {
       "*.css": {
