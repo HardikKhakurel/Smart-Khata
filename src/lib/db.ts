@@ -5,6 +5,13 @@ import path from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import type { Client, InStatement, Transaction } from "@libsql/client/web";
 
+/** Accepts the names the Turso Vercel integration may inject, as well as our own. */
+const env = process.env;
+const libsqlUrl = env.TURSO_DATABASE_URL || env.TURSO_URL || env.LIBSQL_URL ||
+  (env.DATABASE_URL?.startsWith("libsql://") ? env.DATABASE_URL : undefined);
+const libsqlToken = env.TURSO_AUTH_TOKEN || env.TURSO_DATABASE_TOKEN || env.LIBSQL_AUTH_TOKEN || env.DATABASE_AUTH_TOKEN;
+
+
 /**
  * One small async data layer with two drivers:
  *
@@ -75,7 +82,7 @@ function localExec(db: DatabaseSync): Exec {
 
 async function openRemote() {
   const { createClient } = await import("@libsql/client/web");
-  const client = createClient({ url: process.env.TURSO_DATABASE_URL!, authToken: process.env.TURSO_AUTH_TOKEN });
+  const client = createClient({ url: libsqlUrl!, authToken: libsqlToken });
   await client.execute("CREATE TABLE IF NOT EXISTS _migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL DEFAULT (datetime('now')))");
   const done = new Set((await client.execute("SELECT version FROM _migrations")).rows.map((r) => Number(r.version)));
   for (const m of migrations()) {
@@ -110,7 +117,7 @@ function remoteExec(c: Client | Transaction): Exec {
 
 // ───────── shared plumbing ─────────
 
-export const isHosted = !!process.env.TURSO_DATABASE_URL;
+export const isHosted = !!libsqlUrl;
 
 type Conn = { exec: Exec; transaction: <T>(fn: () => Promise<T>) => Promise<T> };
 const g = globalThis as unknown as { __skConn?: Promise<Conn> };

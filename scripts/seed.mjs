@@ -11,7 +11,14 @@ import path from "node:path";
 
 const root = process.cwd();
 const dataDir = process.env.SMART_KHATA_DATA_DIR ?? path.join(root, "data");
-const remote = !!process.env.TURSO_DATABASE_URL;
+const e = process.env;
+const libsqlUrl = e.TURSO_DATABASE_URL || e.TURSO_URL || e.LIBSQL_URL || (e.DATABASE_URL?.startsWith("libsql://") ? e.DATABASE_URL : undefined);
+const libsqlToken = e.TURSO_AUTH_TOKEN || e.TURSO_DATABASE_TOKEN || e.LIBSQL_AUTH_TOKEN || e.DATABASE_AUTH_TOKEN;
+const remote = !!libsqlUrl;
+if (process.argv.includes("--hosted-only") && !remote) {
+  console.log("No hosted database configured; skipping demo seed.");
+  process.exit(0);
+}
 if (!remote) fs.mkdirSync(dataDir, { recursive: true });
 
 const db = new DatabaseSync(remote ? ":memory:" : path.join(dataDir, "smart-khata.db"));
@@ -163,7 +170,7 @@ db.exec("COMMIT");
 
 if (remote) {
   const { createClient } = await import("@libsql/client/web");
-  const client = createClient({ url: process.env.TURSO_DATABASE_URL, authToken: process.env.TURSO_AUTH_TOKEN });
+  const client = createClient({ url: libsqlUrl, authToken: libsqlToken });
   await client.execute("CREATE TABLE IF NOT EXISTS _migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL DEFAULT (datetime('now')))");
   const done = new Set((await client.execute("SELECT version FROM _migrations")).rows.map((r) => Number(r.version)));
   for (const f of fs.readdirSync(path.join(root, "db")).filter((f) => /^\d{3}_.+\.sql$/.test(f)).sort()) {
