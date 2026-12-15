@@ -162,11 +162,16 @@ export function showDevOtp() {
   return (process.env.SMS_PROVIDER ?? "console") === "console" && process.env.SHOW_DEV_OTP !== "false";
 }
 
-// In development the latest code is kept in memory so the screen can show it
-// (there is no real SMS gateway on a dev machine). Never used in production.
-const devOtps = () => ((globalThis as { __skDevOtps?: Map<string, string> }).__skDevOtps ??= new Map());
-export function devOtpFor(userId: number, purpose: "verify_phone" | "reset_password") {
-  return showDevOtp() ? devOtps().get(`${userId}:${purpose}`) : undefined;
+// Demo mode (no SMS gateway): the latest code is kept in the database so the
+// verify screen can show it, whichever server instance handles the request.
+export async function devOtpFor(userId: number, purpose: "verify_phone" | "reset_password") {
+  if (!showDevOtp()) return undefined;
+  const row = await get<{ demo_code: string | null }>(
+    `SELECT demo_code FROM otp_codes WHERE user_id = ? AND purpose = ? AND consumed_at IS NULL ORDER BY id DESC LIMIT 1`,
+    userId,
+    purpose,
+  );
+  return row?.demo_code ?? undefined;
 }
 
 /** Creates a 6-digit OTP, sends it through the configured SMS provider, and returns it for dev display. */
@@ -179,14 +184,14 @@ export async function issueOtp(userId: number, phone: string, purpose: "verify_p
   await run(`UPDATE otp_codes SET consumed_at = datetime('now','localtime') WHERE user_id = ? AND purpose = ? AND consumed_at IS NULL`, userId, purpose);
   const code = String(crypto.randomInt(0, 1_000_000)).padStart(6, "0");
   await run(
-    `INSERT INTO otp_codes (user_id, purpose, code_hash, expires_at) VALUES (?,?,?,?)`,
+    `INSERT INTO otp_codes (user_id, purpose, code_hash, expires_at, demo_code) VALUES (?,?,?,?,?)`,
     userId,
     purpose,
     sha256(`${userId}:${purpose}:${code}`),
     new Date(Date.now() + OTP_MINUTES * 60000).toISOString(),
+    showDevOtp() ? code : null,
   );
   const what = purpose === "verify_phone" ? "verify your number" : "reset your password";
-  if (showDevOtp()) devOtps().set(`${userId}:${purpose}`, code);
   await sendSms(phone, `Smart Khata: ${code} is your code to ${what}. It expires in ${OTP_MINUTES} minutes.`, code);
   return code;
 }
