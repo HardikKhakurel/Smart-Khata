@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireBusiness } from "@/lib/auth";
 import { audit, run, tx } from "@/lib/db";
-import { toPaisa, nowLocal, PAYMENT_METHODS } from "@/lib/format";
+import { devanagariToLatin, toPaisa, nowLocal, PAYMENT_METHODS } from "@/lib/format";
 import {
   createParty, createTxn, deleteParty, editTxn, getParty, getTxn, logReminder, reverseTxn, setArchived, updateParty, type PartyType,
 } from "@/lib/ledger";
@@ -32,7 +32,7 @@ function refreshLedger() {
 
 const partySchema = z.object({
   name: z.string().trim().min(1, "Please enter a name").max(80),
-  phone: z.string().trim().max(20).refine((s) => !s || /^\+?[\d\s-]{7,18}$/.test(s), "Enter a valid number").optional().default(""),
+  phone: z.string().transform((s) => devanagariToLatin(s).trim()).refine((s) => !s || /^\+?[\d\s-]{7,18}$/.test(s), "Enter a valid number").optional().default(""),
   email: z.union([z.literal(""), z.email("Enter a valid email")]).optional().default(""),
   address: optText(200),
   notes: optText(500),

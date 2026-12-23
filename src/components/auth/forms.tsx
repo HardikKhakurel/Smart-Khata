@@ -76,7 +76,7 @@ export function VerifyForm({ phone, devOtp }: { phone: string; devOtp?: string }
         {resend?.error && <Alert>{resend.error}</Alert>}
         {resend?.ok && <Alert tone="jama">{resend.ok}</Alert>}
         <Field label={`Code sent to ${phone}`}>
-          <Input name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} pattern="\d{6}" placeholder="••••••" className="text-center text-2xl font-semibold tracking-[0.6em] h-14" required autoFocus />
+          <Input name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} pattern="[0-9०-९]{6}" placeholder="••••••" className="text-center text-2xl font-semibold tracking-[0.6em] h-14" required autoFocus />
         </Field>
         {shown && (
           <Alert tone="saffron">

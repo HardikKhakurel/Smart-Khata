@@ -6,8 +6,9 @@ import { Loader2, X } from "lucide-react";
 import { money } from "@/lib/format";
 import { btn, clsx, plain, type BtnVariant } from "./index";
 
-export function SubmitButton({ children, variant = "primary", size = "md", className, pendingText }: { children: ReactNode; variant?: BtnVariant; size?: "sm" | "md" | "lg"; className?: string; pendingText?: string }) {
-  const { pending } = useFormStatus();
+export function SubmitButton({ children, variant = "primary", size = "md", className, pendingText, busy }: { children: ReactNode; variant?: BtnVariant; size?: "sm" | "md" | "lg"; className?: string; pendingText?: string; /** For forms that submit through onSubmit, which useFormStatus cannot see. */ busy?: boolean }) {
+  const status = useFormStatus();
+  const pending = busy || status.pending;
   return (
     <button type="submit" disabled={pending} className={btn(variant, size, className)}>
       {pending && <Loader2 className="h-4 w-4 animate-spin" />}
