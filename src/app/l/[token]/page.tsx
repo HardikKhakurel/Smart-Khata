@@ -15,13 +15,13 @@ export default async function SharedLedger({ params }: { params: Promise<{ token
   if (!party || party.archived_at) notFound();
   const business = (await get<Business>(`SELECT * FROM businesses WHERE id = ?`, party.business_id))!;
   return (
-    <div className="min-h-screen px-4 py-8">
+    <div className="min-h-dvh px-3 py-6 sm:px-4 sm:py-8">
       <div className="mx-auto mb-5 flex max-w-3xl items-center justify-between no-print">
         <Logo size={30} />
         <PrintButton />
       </div>
       <StatementView business={business} party={party} ledger={await ledgerFor(party)} range={{}} />
-      <p className="mt-6 text-center text-xs text-ink-400 no-print">This is a read-only copy shared by {business.name}.</p>
+      <p className="mt-6 text-center text-[15px] text-ink-600 no-print">This is a read-only copy shared by {business.name}.</p>
     </div>
   );
 }

@@ -1,45 +1,60 @@
 "use client";
 
-import { useActionState, useEffect } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CheckCircle2 } from "lucide-react";
 import { createExpenseAction, type TxnState } from "@/app/actions/ledger";
-import { EXPENSE_CATEGORIES, PAYMENT_METHODS, todayLocal } from "@/lib/format";
-import { Field, Input, Select, Textarea } from "@/components/ui";
+import { useShop } from "@/components/shell/shop";
+import { CURRENCIES, EXPENSE_CATEGORIES, PAYMENT_METHODS, money, toPaisa, todayLocal } from "@/lib/format";
+import { Alert, Field, Input, Optional, Select, clsx } from "@/components/ui";
 import { Modal, SubmitButton } from "@/components/ui/client";
+import { NoteTapper, hasKeyboard } from "./notes";
 
 export function ExpenseDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
-  return (
-    <Modal open={open} onClose={onClose} title="Add expense" subtitle="Shop running costs like rent, salary or transport.">
-      {open && <ExpenseForm onDone={onClose} />}
-    </Modal>
-  );
+  return <Modal open={open} onClose={onClose} title="Add expense">{open && <ExpenseForm onDone={onClose} />}</Modal>;
 }
 
 function ExpenseForm({ onDone }: { onDone: () => void }) {
-  const [state, action] = useActionState<TxnState, FormData>(createExpenseAction, undefined);
+  const { currency, notify } = useShop();
   const router = useRouter();
+  const [state, action] = useActionState<TxnState, FormData>(createExpenseAction, undefined);
+  const [amount, setAmount] = useState("");
+  const [cat, setCat] = useState(EXPENSE_CATEGORIES[0]);
+  const [method, setMethod] = useState("cash");
+  const [date, setDate] = useState(todayLocal());
+  const [note, setNote] = useState("");
+  const done = useRef(false);
   const f = state?.fieldErrors ?? {};
+  const paisa = toPaisa(amount) ?? 0;
   useEffect(() => {
-    if (state?.savedId) {
-      router.refresh();
-      const t = setTimeout(onDone, 800);
-      return () => clearTimeout(t);
-    }
-  }, [state?.savedId, onDone, router]);
-  if (state?.savedId)
-    return <div className="flex flex-col items-center py-8 animate-pop"><CheckCircle2 className="h-14 w-14 text-ink-700" /><p className="mt-3 text-lg font-extrabold">Expense saved</p></div>;
+    if (!state?.savedId || done.current) return;
+    done.current = true;
+    router.refresh();
+    notify(`Saved. ${money(paisa, currency)} for ${cat.toLowerCase()}.`);
+    onDone();
+  }, [state, router, notify, onDone, paisa, currency, cat]);
   return (
     <form action={action} className="space-y-4">
-      <div className="grid grid-cols-2 gap-3">
-        <Field label="Category" error={f.category}><Select name="category">{EXPENSE_CATEGORIES.map((c) => <option key={c}>{c}</option>)}</Select></Field>
-        <Field label="Amount" error={f.amount}><Input name="amount" inputMode="decimal" placeholder="0" required autoFocus className="num font-bold" /></Field>
+      {state?.error && <Alert>{state.error}</Alert>}
+      <div>
+        <div className="flex items-baseline gap-2 border-b-2 border-ink-900 pb-1">
+          <span className="text-2xl text-ink-500">{(CURRENCIES[currency] ?? CURRENCIES.NPR).symbol}</span>
+          <input name="amount" value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" placeholder="0" aria-label="Amount" autoFocus={hasKeyboard()} required autoComplete="off" className="num h-14 w-full min-w-0 bg-transparent text-[44px] leading-none font-semibold outline-none placeholder:text-ink-300" />
+          {amount && <button type="button" onClick={() => setAmount("")} className="self-center text-[15px] font-medium text-ink-600 hover:text-ink-900">Clear</button>}
+        </div>
+        {f.amount && <p className="mt-1 text-sm font-medium text-udhar-600">{f.amount}</p>}
+        <div className="mt-3"><NoteTapper currency={currency} onAdd={(v) => setAmount(String((paisa + v * 100) / 100))} /></div>
       </div>
-      <div className="grid grid-cols-2 gap-3">
-        <Field label="Paid by" error={f.method}><Select name="method">{PAYMENT_METHODS.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}</Select></Field>
-        <Field label="Date" error={f.spent_at}><Input type="date" name="spent_at" defaultValue={todayLocal()} max={todayLocal()} /></Field>
+      <input type="hidden" name="category" value={cat} />
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Category">
+        {EXPENSE_CATEGORIES.map((c) => (
+          <button key={c} type="button" aria-pressed={cat === c} onClick={() => setCat(c)} className={clsx("h-9 rounded-md border px-3 text-[15px] font-medium transition-colors", cat === c ? "border-ink-900 bg-ink-900 text-white" : "border-ink-200 text-ink-700 hover:border-ink-400")}>{c}</button>
+        ))}
       </div>
-      <Field label={<>Note <span className="font-normal text-ink-400">(optional)</span></>}><Textarea name="description" rows={2} placeholder="e.g. December shop rent" /></Field>
+      <div className="grid grid-cols-2 gap-2">
+        <Field label="Paid by" error={f.method}><Select name="method" value={method} onChange={(e) => setMethod(e.target.value)}>{PAYMENT_METHODS.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}</Select></Field>
+        <Field label="Date" error={f.spent_at}><Input type="date" name="spent_at" value={date} onChange={(e) => setDate(e.target.value)} max={todayLocal()} /></Field>
+      </div>
+      <Field label={<>Note <Optional /></>}><Input name="description" value={note} onChange={(e) => setNote(e.target.value)} placeholder="December shop rent" autoComplete="off" /></Field>
       <SubmitButton size="lg" className="w-full" pendingText="Saving…">Save expense</SubmitButton>
     </form>
   );

@@ -1,12 +1,12 @@
-import Link from "next/link";
-import { BookOpenText, Paperclip } from "lucide-react";
 import { requireBusiness } from "@/lib/auth";
 import { listTxns, type TxnFilter } from "@/lib/ledger";
-import { dateTime, methodLabel, money } from "@/lib/format";
+import { money } from "@/lib/format";
 import { t } from "@/lib/i18n";
-import { Avatar, Badge, Card, EmptyState, PageHeader, Select, clsx, inputCls } from "@/components/ui";
-import { kindLabelServer } from "@/components/ledger/labels";
+import { EmptyState, PageHeader, Sheet } from "@/components/ui";
+import { EntryTable } from "@/components/ledger/entry-table";
 import { LedgerCsvButton } from "@/components/ledger/ledger-csv";
+import { LedgerFilters } from "@/components/ledger/ledger-filters";
+import { Desk } from "@/components/shell/mobile-cover";
 
 export const metadata = { title: "Ledger" };
 
@@ -31,54 +31,28 @@ export default async function LedgerPage({ searchParams }: { searchParams: Promi
   const sum = (k: "credit" | "payment") => act.filter((r) => r.kind === k).reduce((a, r) => a + r.amount, 0);
 
   return (
-    <>
+    <Desk className="max-w-4xl!">
       <PageHeader
         title={t(business.language, "Ledger")}
-        subtitle="Every entry across customers and suppliers. Nothing is ever deleted: cancelled entries stay visible."
+        note="Every entry, newest first. Cancelled ones stay on the page, struck through."
         actions={<LedgerCsvButton rows={rows.map((r) => ({ txn_at: r.txn_at, ref_no: r.ref_no, party: r.party_name, party_type: r.party_type, kind: r.kind, amount: r.amount, method: r.method, description: r.description, status: r.status }))} />}
       />
-      <Card className="mb-4 p-3">
-        <form className="grid gap-2 md:grid-cols-[1.5fr_repeat(3,1fr)_auto_auto_auto]">
-          <input name="q" defaultValue={sp.q} placeholder="Search name, ref or description" className={inputCls} />
-          <Select name="type" defaultValue={f.type}><option value="all">Customers &amp; suppliers</option><option value="customer">Customers</option><option value="supplier">Suppliers</option></Select>
-          <Select name="kind" defaultValue={f.kind}><option value="all">All entry types</option><option value="credit">Udhar / purchases</option><option value="payment">Payments</option></Select>
-          <Select name="status" defaultValue={f.status}><option value="all">Any status</option><option value="active">Active</option><option value="reversed">Cancelled</option></Select>
-          <input type="date" name="from" defaultValue={f.from} className={inputCls} aria-label="From" />
-          <input type="date" name="to" defaultValue={f.to} className={inputCls} aria-label="To" />
-          <button className="h-11 rounded-xl bg-ink-900 px-4 text-sm font-semibold text-white">Apply</button>
-        </form>
-      </Card>
-      <div className="mb-4 grid grid-cols-3 gap-3">
-        <Card className="p-4"><p className="text-xs font-semibold text-ink-500">Entries</p><p className="num text-xl font-extrabold">{rows.length}</p></Card>
-        <Card className="p-4"><p className="text-xs font-semibold text-ink-500">Udhar &amp; purchases</p><p className="num text-xl font-extrabold text-udhar-600">{money(sum("credit"), cur)}</p></Card>
-        <Card className="p-4"><p className="text-xs font-semibold text-ink-500">Payments</p><p className="num text-xl font-extrabold text-jama-600">{money(sum("payment"), cur)}</p></Card>
-      </div>
-      <Card className="overflow-hidden">
-        {rows.length === 0 ? (
-          <EmptyState icon={<BookOpenText className="h-6 w-6" />} title="No entries match" body="Try a wider date range or clear the filters." />
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[720px] text-sm">
-              <thead><tr className="border-b border-ink-100 text-left text-xs font-semibold text-ink-500"><th className="py-3 pl-5">Date</th><th>Ref</th><th>Party</th><th>Type</th><th>Details</th><th className="pr-5 text-right">Amount</th></tr></thead>
-              <tbody className="divide-y divide-ink-50">
-                {rows.map((r) => {
-                  const rev = r.status === "reversed";
-                  return (
-                    <tr key={r.id} className={clsx("group relative hover:bg-ink-50/60", rev && "text-ink-400")}>
-                      <td className="py-3 pl-5 whitespace-nowrap"><Link href={`/ledger/${r.id}`} className="after:absolute after:inset-0">{dateTime(r.txn_at)}</Link></td>
-                      <td className="font-mono text-xs">{r.ref_no}</td>
-                      <td><span className="flex items-center gap-2"><Avatar name={r.party_name} size={26} /><span className="font-semibold">{r.party_name}</span></span></td>
-                      <td>{kindLabelServer(r.kind, r.party_type)} {rev && <Badge tone="saffron">Cancelled</Badge>}</td>
-                      <td className="max-w-56 truncate text-ink-500">{r.kind === "payment" ? methodLabel(r.method) + (r.description ? ` · ${r.description}` : "") : r.description}{r.attachment && <Paperclip className="ml-1 inline h-3 w-3" />}</td>
-                      <td className={clsx("num pr-5 text-right font-bold", rev ? "line-through" : r.kind === "payment" ? "text-jama-600" : "text-udhar-600")}>{money(r.amount, cur)}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Card>
-    </>
+      <LedgerFilters>
+        <Sheet>
+          {rows.length === 0 ? (
+            <EmptyState title="No entries match" body="Try more dates, or clear the filters." />
+          ) : (
+            <>
+              <p className="flex flex-wrap gap-x-6 gap-y-1 px-5 py-3.5 text-ink-600">
+                <span><b className="num font-semibold text-ink-900">{rows.length}</b> {rows.length === 1 ? "entry" : "entries"}</span>
+                <span>Udhar and purchases <b className="num font-semibold text-ink-900">{money(sum("credit"), cur)}</b></span>
+                <span>Payments <b className="num font-semibold text-ink-900">{money(sum("payment"), cur)}</b></span>
+              </p>
+              <EntryTable rows={rows} currency={cur} when="time" byDay />
+            </>
+          )}
+        </Sheet>
+      </LedgerFilters>
+    </Desk>
   );
 }

@@ -60,37 +60,12 @@ const BALANCE_SELECT = `
   MAX(t.txn_at) AS last_txn_at,
   COUNT(t.id) AS txn_count`;
 
-export type PartyFilter = {
-  type: PartyType;
-  q?: string;
-  filter?: "all" | "due" | "settled" | "advance" | "archived";
-  sort?: "balance" | "recent" | "name" | "oldest";
-};
-
-export async function listParties(businessId: number, f: PartyFilter): Promise<PartyWithBalance[]> {
-  const where: string[] = ["p.business_id = ?", "p.type = ?"];
-  const params: (string | number)[] = [businessId, f.type];
-  if (f.filter === "archived") where.push("p.archived_at IS NOT NULL");
-  else where.push("p.archived_at IS NULL");
-  if (f.q?.trim()) {
-    const q = f.q.trim();
-    where.push("(p.name LIKE ? OR p.phone LIKE ? OR p.code LIKE ?)");
-    params.push(`%${q}%`, `%${q.replace(/\D/g, "") || q}%`, `%${q}%`);
-  }
-  const having =
-    f.filter === "due" ? "HAVING balance > 0" : f.filter === "settled" ? "HAVING balance = 0" : f.filter === "advance" ? "HAVING balance < 0" : "";
-  const order =
-    f.sort === "recent"
-      ? "ORDER BY COALESCE(last_txn_at, p.created_at) DESC"
-      : f.sort === "name"
-        ? "ORDER BY p.name COLLATE NOCASE"
-        : f.sort === "oldest"
-          ? "ORDER BY COALESCE(last_txn_at, p.created_at) ASC"
-          : "ORDER BY balance DESC, p.name COLLATE NOCASE";
+/** Everyone in the khata with their balance, in one query. The app shell keeps this list so search is instant. */
+export async function listAllParties(businessId: number) {
   return await all<PartyWithBalance>(
     `SELECT ${BALANCE_SELECT} FROM parties p LEFT JOIN transactions t ON t.party_id = p.id
-     WHERE ${where.join(" AND ")} GROUP BY p.id ${having} ${order}`,
-    ...params,
+     WHERE p.business_id = ? GROUP BY p.id ORDER BY balance DESC, p.name COLLATE NOCASE`,
+    businessId,
   );
 }
 
@@ -387,11 +362,4 @@ export async function remindersFor(partyId: number) {
 
 export async function logReminder(businessId: number, userId: number, partyId: number, channel: string, message: string) {
   await run(`INSERT INTO reminders (business_id, party_id, channel, message, created_by, created_at) VALUES (?,?,?,?,?,?)`, businessId, partyId, channel, message, userId, nowLocal());
-}
-
-export async function searchPartiesByName(businessId: number) {
-  return await all<{ id: number; name: string; type: PartyType; phone: string | null }>(
-    `SELECT id, name, type, phone FROM parties WHERE business_id = ? AND archived_at IS NULL ORDER BY name`,
-    businessId,
-  );
 }

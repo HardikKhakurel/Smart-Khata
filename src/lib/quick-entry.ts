@@ -17,6 +17,7 @@ export type QuickParse = {
   nameGuess: string;
   matches: QuickParty[];
   note: string;
+  words: string[]; // everything that wasn't an amount, a kind or a method, in order
 };
 
 const CREDIT_WORDS = [
@@ -39,6 +40,12 @@ const METHODS: Record<string, string> = {
   bank: "bank", transfer: "bank", "बैंक": "bank",
   card: "card", "कार्ड": "card",
 };
+
+// "2 kg chini 300": the 2 is a quantity, not the money.
+const UNITS = [
+  "kg", "kilo", "gram", "gm", "g", "litre", "liter", "ltr", "l", "ml", "packet", "pkt", "pcs", "pc", "piece", "pieces", "dozen", "darjan", "bora", "sack", "bottle", "carton", "crate", "box", "metre", "meter", "m",
+  "किलो", "केजी", "ग्राम", "लिटर", "प्याकेट", "थान", "दर्जन", "बोरा", "बोतल", "कार्टुन",
+];
 
 const VOWEL_SIGNS: Record<string, string> = { "ा": "a", "ि": "i", "ी": "i", "ु": "u", "ू": "u", "े": "e", "ै": "ai", "ो": "o", "ौ": "au", "ृ": "ri", "ं": "n", "ँ": "n", "ः": "h" };
 const VOWELS: Record<string, string> = { "अ": "a", "आ": "a", "इ": "i", "ई": "i", "उ": "u", "ऊ": "u", "ए": "e", "ऐ": "ai", "ओ": "o", "औ": "au", "ऋ": "ri" };
@@ -71,6 +78,8 @@ export function romanize(s: string) {
   return out.toLowerCase();
 }
 
+const sentence = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
+
 const norm = (s: string) =>
   romanize(s.toLowerCase())
     .replace(/aa/g, "a").replace(/ee/g, "i").replace(/oo/g, "u").replace(/w/g, "b").replace(/v/g, "b")
@@ -100,11 +109,13 @@ export function parseQuickEntry(text: string, parties: QuickParty[]): QuickParse
   let sawLe = false;
   let sawDiyo = false;
 
-  for (const tokRaw of tokens) {
-    const tok = tokRaw.toLowerCase().replace(/[।.!?]+$/, "");
+  const clean = (s?: string) => (s ?? "").toLowerCase().replace(/[।.!?]+$/, "");
+
+  for (const [i, tokRaw] of tokens.entries()) {
+    const tok = clean(tokRaw);
     const latin = devanagariToLatin(tok);
     const num = latin.replace(/^(rs\.?|npr|रु\.?|रू\.?)/, "").match(/^(\d+(?:\.\d{1,2})?)(k|हजार|hajar|hazar)?$/);
-    if (num && amount === null) {
+    if (num && amount === null && !(UNITS.includes(clean(tokens[i + 1])) && tokens.length > 2)) {
       amount = Math.round(parseFloat(num[1]) * (num[2] ? 1000 : 1) * 100);
       continue;
     }
@@ -127,6 +138,7 @@ export function parseQuickEntry(text: string, parties: QuickParty[]): QuickParse
   for (let len = Math.min(3, nameTokens.length); len >= 1 && best.length === 0; len--) {
     for (let start = 0; start + len <= nameTokens.length; start++) {
       const q = nameTokens.slice(start, start + len).join(" ");
+      if (/[\d०-९]/.test(q)) continue; // a quantity, not part of a name
       const scored = parties.map((p) => ({ score: scoreName(q, p.name), party: p })).filter((x) => x.score > 0);
       if (scored.length) {
         best = scored.sort((a, b) => b.score - a.score);
@@ -138,6 +150,12 @@ export function parseQuickEntry(text: string, parties: QuickParty[]): QuickParse
   if (!best.length && nameTokens.length) nameGuess = nameTokens[0];
   const top = best.length ? best[0].score : 0;
   const matches = best.filter((b) => b.score === top).map((b) => b.party).slice(0, 5);
-  const note = nameTokens.filter((t) => !nameGuess.split(" ").includes(t)).join(" ");
-  return { kind, amount, method, nameGuess, matches, note };
+  const note = sentence(nameTokens.filter((t) => !nameGuess.split(" ").includes(t)).join(" "));
+  return { kind, amount, method, nameGuess, matches, note, words: nameTokens };
+}
+
+/** The same reading for someone whose khata is already open: "500 chini" or "1000 jama esewa". */
+export function parseEntryLine(text: string) {
+  const p = parseQuickEntry(text, []);
+  return { kind: p.kind, amount: p.amount, method: p.method, note: sentence(p.words.join(" ")) };
 }

@@ -1,12 +1,12 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { ArrowLeft, ArrowRight, ImagePlus, Store, MapPin, Settings2, Trash2 } from "lucide-react";
+import { ImagePlus, Store, Trash2 } from "lucide-react";
 import { createBusinessAction, updateBusinessAction } from "@/app/actions/business";
 import type { FormState } from "@/app/actions/auth";
 import type { Business } from "@/lib/auth";
 import { BUSINESS_CATEGORIES, CURRENCIES } from "@/lib/format";
-import { Alert, Button, Field, Input, Select, Textarea, clsx } from "@/components/ui";
+import { Alert, Button, Field, Input, Optional, Select, Textarea, clsx } from "@/components/ui";
 import { SubmitButton } from "@/components/ui/client";
 
 async function fileToSmallDataUrl(file: File, max = 256): Promise<string> {
@@ -26,17 +26,17 @@ function LogoPicker({ initial, onRemove }: { initial?: string | null; onRemove?:
   const [logo, setLogo] = useState(initial ?? "");
   return (
     <div className="flex items-center gap-4">
-      <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-dashed border-ink-300 bg-ink-50">
+      <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-md border border-ink-300 bg-ink-50">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {logo ? <img src={logo} alt="Logo preview" className="h-full w-full object-cover" /> : <Store className="h-6 w-6 text-ink-400" />}
       </div>
       <div className="flex flex-wrap gap-2">
-        <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-xl border border-ink-200 bg-white px-3 text-[13px] font-semibold text-ink-800 hover:bg-ink-50">
+        <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-ink-300 bg-white px-3 text-[15px] font-medium text-ink-800 hover:bg-ink-50">
           <ImagePlus className="h-4 w-4" /> {logo ? "Change logo" : "Upload logo"}
           <input type="file" accept="image/*" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; if (f) setLogo(await fileToSmallDataUrl(f)); }} />
         </label>
         {logo && (
-          <button type="button" onClick={() => { setLogo(""); onRemove?.(); }} className="inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-[13px] font-semibold text-udhar-600 hover:bg-udhar-50">
+          <button type="button" onClick={() => { setLogo(""); onRemove?.(); }} className="inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-[15px] font-medium text-udhar-600 hover:bg-udhar-50">
             <Trash2 className="h-4 w-4" /> Remove
           </button>
         )}
@@ -52,16 +52,16 @@ function Fields({ b, f, step }: { b?: Partial<Business>; f: Record<string, strin
   return (
     <>
       <div className={clsx("space-y-4", !show(1) && "hidden")}>
-        <Field label="Shop or business name" error={f.name}><Input name="name" defaultValue={b?.name} placeholder="Laxmi Kirana Pasal" required autoFocus /></Field>
+        <Field label="Shop or business name" error={f.name}><Input name="name" defaultValue={b?.name} placeholder="Laxmi Kirana Pasal" required autoFocus={step !== "all"} /></Field>
         <Field label="What kind of business?" error={f.category}>
           <Select name="category" defaultValue={b?.category ?? "kirana"}>{BUSINESS_CATEGORIES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}</Select>
         </Field>
-        <Field label={<>Logo <span className="font-normal text-ink-400">(optional)</span></>} error={f.logo}><LogoPicker initial={b?.logo} onRemove={() => setRemoved(true)} /></Field>
+        <Field label={<>Logo <Optional /></>} error={f.logo}><LogoPicker initial={b?.logo} onRemove={() => setRemoved(true)} /></Field>
         <input type="hidden" name="remove_logo" value={removed ? "1" : "0"} />
       </div>
       <div className={clsx("space-y-4", !show(2) && "hidden")}>
-        <Field label={<>Address <span className="font-normal text-ink-400">(optional)</span></>}><Textarea name="address" defaultValue={b?.address ?? ""} placeholder="Ward 4, New Road, Pokhara" rows={2} /></Field>
-        <Field label={<>Tax number <span className="font-normal text-ink-400">(GSTIN / PAN / VAT, optional)</span></>} error={f.gstin}><Input name="gstin" defaultValue={b?.gstin ?? ""} placeholder="e.g. 601234567" /></Field>
+        <Field label={<>Address <Optional /></>}><Textarea name="address" defaultValue={b?.address ?? ""} placeholder="Ward 4, New Road, Pokhara" rows={2} /></Field>
+        <Field label={<>Tax number <span className="font-normal text-ink-500">(GSTIN / PAN / VAT, optional)</span></>} error={f.gstin}><Input name="gstin" defaultValue={b?.gstin ?? ""} placeholder="e.g. 601234567" /></Field>
       </div>
       <div className={clsx("space-y-4", !show(3) && "hidden")}>
         <div className="grid grid-cols-2 gap-3">
@@ -82,9 +82,9 @@ function Fields({ b, f, step }: { b?: Partial<Business>; f: Record<string, strin
 }
 
 const STEPS = [
-  { icon: Store, title: "Your shop", body: "The name your customers know you by." },
-  { icon: MapPin, title: "Where you are", body: "Shown on statements and bills." },
-  { icon: Settings2, title: "How you work", body: "You can change these any time." },
+  { title: "Your shop", body: "The name your customers know you by." },
+  { title: "Where you are", body: "Shown on statements and bills." },
+  { title: "How you work", body: "You can change these any time." },
 ];
 
 export function OnboardingForm() {
@@ -94,21 +94,18 @@ export function OnboardingForm() {
   const S = STEPS[step - 1];
   return (
     <form action={action}>
-      <div className="mb-6 flex gap-1.5">{STEPS.map((_, i) => <span key={i} className={clsx("h-1.5 flex-1 rounded-full transition-colors", i < step ? "bg-jama-500" : "bg-ink-100")} />)}</div>
-      <div className="mb-6 flex items-center gap-3">
-        <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-ink-900 text-white"><S.icon className="h-5 w-5" /></span>
-        <div><h2 className="text-lg font-extrabold">{S.title}</h2><p className="text-sm text-ink-500">{S.body}</p></div>
-      </div>
+      <div className="mb-5"><h2 className="text-[22px] leading-tight font-semibold">{S.title}</h2><p className="text-ink-600">{S.body}</p></div>
       {state?.error && <div className="mb-4"><Alert>{state.error}</Alert></div>}
       <Fields f={f} step={step} />
-      <div className="mt-8 flex items-center justify-between gap-3">
-        {step > 1 ? <Button type="button" variant="ghost" onClick={() => setStep(step - 1)}><ArrowLeft className="h-4 w-4" /> Back</Button> : <span />}
+      <p className="mt-6 text-[15px] text-ink-600">Step {step} of 3</p>
+      <div className="mt-2 flex items-center justify-between gap-3">
+        {step > 1 ? <Button type="button" variant="ghost" onClick={() => setStep(step - 1)}>Back</Button> : <span />}
         {step < 3 ? (
           <Button type="button" onClick={(e) => { const form = e.currentTarget.form!; const name = form.elements.namedItem("name") as HTMLInputElement; if (step === 1 && !name.reportValidity()) return; setStep(step + 1); }}>
-            Continue <ArrowRight className="h-4 w-4" />
+            Continue
           </Button>
         ) : (
-          <SubmitButton variant="jama" pendingText="Setting up…">Open my khata <ArrowRight className="h-4 w-4" /></SubmitButton>
+          <SubmitButton pendingText="Setting up…">Open my khata</SubmitButton>
         )}
       </div>
     </form>

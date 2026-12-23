@@ -18,5 +18,5 @@ export function LedgerCsvButton({ rows }: { rows: Row[] }) {
     a.download = `smart-khata-ledger-${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
   };
-  return <button onClick={download} disabled={!rows.length} className={btn("outline")}><FileSpreadsheet className="h-4 w-4" /> Export CSV</button>;
+  return <button onClick={download} disabled={!rows.length} className={btn("outline")}><FileSpreadsheet className="h-4 w-4" /> Excel (CSV)</button>;
 }

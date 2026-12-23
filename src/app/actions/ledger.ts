@@ -5,14 +5,14 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireBusiness } from "@/lib/auth";
-import { audit, get, run, tx } from "@/lib/db";
+import { audit, run, tx } from "@/lib/db";
 import { toPaisa, nowLocal, PAYMENT_METHODS } from "@/lib/format";
 import {
-  createParty, createTxn, deleteParty, editTxn, getParty, logReminder, reverseTxn, setArchived, updateParty, type PartyType,
+  createParty, createTxn, deleteParty, editTxn, getParty, getTxn, logReminder, reverseTxn, setArchived, updateParty, type PartyType,
 } from "@/lib/ledger";
 import type { FormState } from "./auth";
 
-export type TxnState = (FormState & { savedRef?: string; savedId?: number }) | undefined;
+export type TxnState = (FormState & { savedRef?: string; savedId?: number; balance?: number }) | undefined;
 
 const fe = (e: z.ZodError) => Object.fromEntries(e.issues.map((i) => [String(i.path[0]), i.message]));
 const money = (msg = "Enter an amount") => z.string().transform((s, ctx) => {
@@ -23,11 +23,9 @@ const money = (msg = "Enter an amount") => z.string().transform((s, ctx) => {
 const optText = (max: number) => z.string().trim().max(max).optional().default("");
 const methods = PAYMENT_METHODS.map((m) => m.value) as [string, ...string[]];
 
-function refreshLedger(partyType?: PartyType, partyId?: number) {
-  revalidatePath("/dashboard");
-  revalidatePath("/ledger");
-  if (partyType) revalidatePath(`/${partyType}s`);
-  if (partyType && partyId) revalidatePath(`/${partyType}s/${partyId}`);
+/** Balances show in the list, the khata and the day page at once, so refresh everything under the shell. */
+function refreshLedger() {
+  revalidatePath("/", "layout");
 }
 
 // ───────── parties ─────────
@@ -55,7 +53,7 @@ export async function createPartyAction(type: PartyType, _: FormState, fd: FormD
   const d = parsed.data;
   const opening = d.opening_side === "advance" ? -Math.abs(d.opening_balance) : d.opening_balance;
   const id = await createParty(business.id, user.id, { type, ...d, phone: d.phone.replace(/[\s-]/g, ""), opening_balance: opening });
-  refreshLedger(type);
+  refreshLedger();
   redirect(`/${type}s/${id}`);
 }
 
@@ -68,7 +66,7 @@ export async function updatePartyAction(id: number, _: FormState, fd: FormData):
   const d = parsed.data;
   const opening = d.opening_side === "advance" ? -Math.abs(d.opening_balance) : d.opening_balance;
   await updateParty(business.id, user.id, id, { ...d, phone: d.phone.replace(/[\s-]/g, ""), opening_balance: opening });
-  refreshLedger(party.type, id);
+  refreshLedger();
   return { ok: "Saved." };
 }
 
@@ -79,7 +77,7 @@ export async function archivePartyAction(fd: FormData) {
   const party = await getParty(business.id, id);
   if (!party) return;
   await setArchived(business.id, user.id, id, archive);
-  refreshLedger(party.type, id);
+  refreshLedger();
 }
 
 export async function deletePartyAction(fd: FormData) {
@@ -91,7 +89,7 @@ export async function deletePartyAction(fd: FormData) {
     // Has history: archive instead so nothing financial disappears.
     await setArchived(business.id, user.id, id, true);
   }
-  refreshLedger(party.type);
+  refreshLedger();
   redirect(`/${party.type}s`);
 }
 
@@ -133,8 +131,8 @@ export async function createTxnAction(_: TxnState, fd: FormData): Promise<TxnSta
   const party = await getParty(business.id, d.party_id);
   if (!party) return { error: "That customer or supplier no longer exists." };
   const { id, ref } = await createTxn(business.id, user.id, { ...d, attachment });
-  refreshLedger(party.type, party.id);
-  return { ok: "Saved", savedRef: ref, savedId: id };
+  refreshLedger();
+  return { ok: "Saved", savedRef: ref, savedId: id, balance: party.balance + (d.kind === "credit" ? d.amount : -d.amount) };
 }
 
 /** Used by the chat-style quick entry box. */
@@ -151,7 +149,7 @@ export async function quickEntryAction(input: { partyId?: number; newPartyName?:
   if (!party) return { error: "Not found" };
   const method = input.method && methods.includes(input.method) ? input.method : null;
   const { id, ref } = await createTxn(business.id, user.id, { party_id: partyId, kind: input.kind, amount: input.amount, method, description: input.description?.slice(0, 300) || null });
-  refreshLedger(party.type, party.id);
+  refreshLedger();
   const after = (await getParty(business.id, partyId))!;
   return { ok: true as const, id, ref, partyId, partyName: party.name, partyType: party.type, balance: after.balance };
 }
@@ -174,9 +172,7 @@ export async function editTxnAction(id: number, _: FormState, fd: FormData): Pro
   } catch (e) {
     return { error: (e as Error).message };
   }
-  const t = await get<{ party_id: number; type: PartyType }>(`SELECT t.party_id, p.type FROM transactions t JOIN parties p ON p.id = t.party_id WHERE t.id = ?`, id);
-  refreshLedger(t?.type, t?.party_id);
-  revalidatePath(`/ledger/${id}`);
+  refreshLedger();
   return { ok: "Entry updated. The change is in the audit history." };
 }
 
@@ -185,10 +181,19 @@ export async function reverseTxnAction(id: number, _: FormState, fd: FormData): 
   const reason = String(fd.get("reason") ?? "").trim();
   if (reason.length < 3) return { fieldErrors: { reason: "Say why you are cancelling this entry" } };
   await reverseTxn(business.id, user.id, id, reason);
-  const t = await get<{ party_id: number; type: PartyType }>(`SELECT t.party_id, p.type FROM transactions t JOIN parties p ON p.id = t.party_id WHERE t.id = ?`, id);
-  refreshLedger(t?.type, t?.party_id);
-  revalidatePath(`/ledger/${id}`);
+  refreshLedger();
   return { ok: "Entry cancelled. It stays in the ledger, struck through." };
+}
+
+/** The Undo on the "Saved" message. The entry is cancelled, not deleted, like any other correction. */
+export async function undoEntryAction(id: number) {
+  const { user, business } = await requireBusiness();
+  if (!Number.isInteger(id)) return { error: "Not found" };
+  const t = await getTxn(business.id, id);
+  if (!t) return { error: "That entry was not found." };
+  await reverseTxn(business.id, user.id, id, "Undone right after saving");
+  refreshLedger();
+  return { ok: true as const };
 }
 
 export async function logReminderAction(partyId: number, channel: string, message: string) {

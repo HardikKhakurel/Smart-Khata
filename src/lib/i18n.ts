@@ -1,7 +1,6 @@
 // A small dictionary for the words shopkeepers see most. English is the source;
 // Nepali is used when the business language is "ne".
 const ne: Record<string, string> = {
-  Dashboard: "ड्यासबोर्ड",
   Customers: "ग्राहकहरू",
   Suppliers: "सप्लायरहरू",
   Ledger: "खाता",
@@ -9,11 +8,6 @@ const ne: Record<string, string> = {
   Settings: "सेटिङ",
   "Give Udhar": "उधारो दिनुहोस्",
   "Receive Payment": "भुक्तानी लिनुहोस्",
-  "Add Customer": "ग्राहक थप्नुहोस्",
-  "Add Supplier": "सप्लायर थप्नुहोस्",
-  "Add Expense": "खर्च थप्नुहोस्",
-  "Create Bill": "बिल बनाउनुहोस्",
-  "Add Product": "सामान थप्नुहोस्",
   "To receive": "लिनुपर्ने",
   "To pay": "दिनुपर्ने",
   Collections: "असुली",
@@ -24,9 +18,17 @@ const ne: Record<string, string> = {
   Yesterday: "हिजो",
   "This week": "यो हप्ता",
   "This month": "यो महिना",
-  Custom: "आफैँ छान्नुहोस्",
   "Log out": "लग आउट",
-  "Quick entry": "छिटो इन्ट्री",
+  Write: "लेख्नुहोस्",
+  "Yest.": "हिजो",
+  Week: "हप्ता",
+  Month: "महिना",
+  Dates: "मिति",
+  Expense: "खर्च",
+  Customer: "ग्राहक",
+  Supplier: "सप्लायर",
+  Balance: "बाँकी",
+  "Paid to suppliers": "सप्लायरलाई तिरेको",
 };
 
 export type Lang = "en" | "ne";

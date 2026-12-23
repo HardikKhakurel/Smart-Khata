@@ -1,96 +1,155 @@
 @import "tailwindcss";
 
-/* ───────────── Smart Khata design tokens ───────────── */
+/*
+  Smart Khata design tokens.
+  The app is modelled on the notebook it replaces: a red cloth cover (the spine
+  at the left), white pages with pale blue ruling, and a red margin line.
+  Red amounts are udhar, green amounts are jama. Nothing else uses those two.
+*/
 @theme {
-  --font-sans: var(--font-jakarta), var(--font-devanagari), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --font-sans: var(--font-anek), var(--font-anek-deva), ui-sans-serif, system-ui, sans-serif;
 
-  /* Ink: deep navy used for primary surfaces and text */
-  --color-ink-950: #060e1d;
-  --color-ink-900: #0b1b33;
-  --color-ink-800: #132845;
-  --color-ink-700: #1e3a5f;
-  --color-ink-600: #36527a;
-  --color-ink-500: #5a7294;
-  --color-ink-400: #8697b0;
-  --color-ink-300: #b4c0d0;
-  --color-ink-200: #d7dee8;
-  --color-ink-100: #e9edf3;
-  --color-ink-50:  #f4f6f9;
+  /* Ink: blue-black fountain ink, for text and primary buttons */
+  --color-ink-950: #0e1120;
+  --color-ink-900: #1a1e33;
+  --color-ink-800: #2a2f47;
+  --color-ink-700: #414761;
+  --color-ink-600: #535972;
+  --color-ink-500: #646a82;
+  --color-ink-400: #8e93a6;
+  --color-ink-300: #b9bdca;
+  --color-ink-200: #d6d9e2;
+  --color-ink-100: #e6e8ee;
+  --color-ink-50: #f4f5f8;
 
-  /* Jama / money in / positive */
-  --color-jama-700: #046c4e;
-  --color-jama-600: #057a55;
-  --color-jama-500: #0e9f6e;
-  --color-jama-400: #31c48d;
-  --color-jama-100: #def7ec;
-  --color-jama-50:  #f0fbf6;
+  /* The cloth cover and its stitching. Brand only, never a status. */
+  --color-cloth: #8c1a2b;
+  --color-cloth-deep: #741223;
+  --color-thread: #f3dccb;
 
-  /* Udhar / dues / outstanding: a soft red, never alarming */
-  --color-udhar-700: #b42f3a;
-  --color-udhar-600: #cc3e48;
-  --color-udhar-500: #e0565f;
-  --color-udhar-100: #fde6e7;
-  --color-udhar-50:  #fff4f4;
+  /* Ballpoint: links, focus, selection */
+  --color-pen: #2b46c0;
+  --color-pen-soft: #e9edfb;
 
-  /* Accent for highlights (saffron, a nod to the red-cloth bahi khata) */
-  --color-saffron-500: #f2a93b;
-  --color-saffron-100: #fdf0d9;
+  /* Page ruling */
+  --color-rule: #dbe4f0;
+  --color-margin: #e9a3a9;
 
-  --color-canvas: #f5f6f8;
+  --color-jama-700: #07603a;
+  --color-jama-600: #0b7646;
+  --color-jama-500: #14935a;
+  --color-jama-100: #d8f0e2;
+  --color-jama-50: #eff9f3;
 
-  --radius-card: 1.125rem;
-  --shadow-card: 0 1px 2px rgb(11 27 51 / 0.04), 0 4px 16px -4px rgb(11 27 51 / 0.06);
-  --shadow-lift: 0 2px 4px rgb(11 27 51 / 0.05), 0 12px 32px -8px rgb(11 27 51 / 0.14);
+  --color-udhar-700: #a31f2c;
+  --color-udhar-600: #c42b35;
+  --color-udhar-500: #d8444d;
+  --color-udhar-100: #fbdfe0;
+  --color-udhar-50: #fdf2f2;
 
-  --animate-rise: rise 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-  --animate-fade: fade 0.25s ease-out both;
-  --animate-pop: pop 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-  @keyframes rise {
-    from { opacity: 0; transform: translateY(6px); }
-    to { opacity: 1; transform: none; }
-  }
-  @keyframes fade {
-    from { opacity: 0; }
-    to { opacity: 1; }
-  }
-  @keyframes pop {
-    from { opacity: 0; transform: scale(0.97) translateY(4px); }
-    to { opacity: 1; transform: none; }
-  }
+  --color-saffron-500: #d98e1c;
+  --color-saffron-100: #fbeccd;
+  --color-saffron-700: #7c4d08;
+
+  --color-canvas: #eceef2;
+
+  --shadow-float: 0 1px 2px rgb(14 17 32 / 0.08), 0 16px 40px -12px rgb(14 17 32 / 0.28);
+  --ease-out-soft: cubic-bezier(0.22, 0.9, 0.3, 1);
 }
 
-html { background: var(--color-canvas); color: var(--color-ink-900); }
-body { font-feature-settings: "tnum" 1, "cv11" 1; -webkit-font-smoothing: antialiased; }
+html { background: var(--color-canvas); color: var(--color-ink-900); -webkit-tap-highlight-color: transparent; }
+body { -webkit-font-smoothing: antialiased; font-size: 16px; line-height: 1.45; }
+button, a, label, summary { touch-action: manipulation; }
+button:not(:disabled), summary { cursor: pointer; }
+::selection { background: #cfd8f8; }
+@layer base { :focus-visible { outline: 2px solid var(--color-pen); outline-offset: 2px; } }
 
-::selection { background: var(--color-jama-100); color: var(--color-ink-900); }
+h1, h2, h3 { text-wrap: balance; }
 
-.num { font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+/* Figures: tabular and slightly condensed so columns line up and long sums fit. */
+.num { font-variant-numeric: tabular-nums lining-nums; font-stretch: 90%; }
 
-/* Ledger paper texture for the hero + public statement */
-.paper {
-  background-image:
-    linear-gradient(to right, rgb(224 86 95 / 0.18) 1px, transparent 1px),
-    repeating-linear-gradient(to bottom, transparent 0, transparent 31px, rgb(11 27 51 / 0.05) 31px, rgb(11 27 51 / 0.05) 32px);
-  background-size: 100% 100%, 100% 32px;
-  background-position: 56px 0, 0 0;
-  background-repeat: no-repeat, repeat;
+/* ───────── The page ───────── */
+.sheet { background: #fff; border: 1px solid var(--color-ink-200); border-radius: 6px; }
+
+/* Ruled ledger table: a blue line under each entry, a red margin after the date. */
+.ledger { width: 100%; border-collapse: collapse; }
+.ledger th { padding: 0.55rem 0.75rem; font-size: 13px; font-weight: 500; text-align: left; color: var(--color-ink-500); background: #fff; }
+.ledger td { padding: 0.62rem 0.75rem; vertical-align: top; border-top: 1px solid var(--color-rule); }
+.ledger .r { text-align: right; }
+.ledger tr > :first-child { padding-left: 1.25rem; }
+.ledger tr > :last-child { padding-right: 1.25rem; }
+.ledger .edge { border-right: 1px solid var(--color-margin); }
+.ledger tbody tr.row { position: relative; transition: background-color 0.12s; }
+@media (hover: hover) { .ledger tbody tr.row:hover { background: #f6f8fc; } }
+.ledger tbody tr.row:active { background: #eef2fa; }
+
+/* ───────── Motion that shows what changed ───────── */
+
+/* A saved entry is written onto the page, left to right. */
+.just-written { animation: ink-dry 2.4s ease-out; }
+.just-written > td > * { animation: write 0.55s var(--ease-out-soft) both; }
+.just-written > td:nth-child(n + 3) > * { animation-delay: 0.18s; }
+@keyframes write { from { clip-path: inset(-10% 100% -10% 0); } to { clip-path: inset(-10% -5% -10% 0); } }
+@keyframes ink-dry { from { background: #e6ecfd; } to { background: transparent; } }
+
+/* Height reveal for anything that opens in place. */
+.reveal { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.24s var(--ease-out-soft); }
+.reveal[data-open="true"] { grid-template-rows: 1fr; }
+.reveal > * { overflow: hidden; min-height: 0; visibility: hidden; transition: visibility 0.24s; }
+.reveal[data-open="true"] > * { visibility: visible; }
+
+/* Dialogs: a sheet that rises from the thumb on phones, a panel on larger screens. */
+dialog.panel { opacity: 0; transform: translateY(12px); transition: opacity 0.18s, transform 0.26s var(--ease-out-soft), overlay 0.26s allow-discrete, display 0.26s allow-discrete; }
+dialog.panel[open] { opacity: 1; transform: translateY(var(--drag, 0px)); }
+dialog.panel::backdrop { background: rgb(14 17 32 / 0); transition: background-color 0.24s, overlay 0.24s allow-discrete, display 0.24s allow-discrete; }
+dialog.panel[open]::backdrop { background: rgb(14 17 32 / 0.44); }
+@starting-style {
+  dialog.panel[open] { opacity: 0; transform: translateY(12px); }
+  dialog.panel[open]::backdrop { background: rgb(14 17 32 / 0); }
 }
+@media (max-width: 639px) {
+  dialog.panel { opacity: 1; transform: translateY(100%); transition-duration: 0.18s, 0.3s, 0.3s, 0.3s; }
+  @starting-style { dialog.panel[open] { opacity: 1; transform: translateY(100%); } }
+}
+dialog.panel[data-dragging="true"] { transition: none; }
 
-.stagger > * { animation: var(--animate-rise); }
-.stagger > *:nth-child(2) { animation-delay: 40ms; }
-.stagger > *:nth-child(3) { animation-delay: 80ms; }
-.stagger > *:nth-child(4) { animation-delay: 120ms; }
-.stagger > *:nth-child(5) { animation-delay: 160ms; }
-.stagger > *:nth-child(6) { animation-delay: 200ms; }
+.menu { transform-origin: var(--origin, top right); animation: menu 0.16s var(--ease-out-soft); }
+@keyframes menu { from { opacity: 0; transform: scale(0.96); } }
+.toast { animation: toast 0.28s var(--ease-out-soft); }
+@keyframes toast { from { opacity: 0; transform: translateY(16px); } }
+.skeleton { background: var(--color-ink-100); border-radius: 4px; animation: breathe 1.4s ease-in-out infinite alternate; }
+@keyframes breathe { to { opacity: 0.5; } }
+
+/* Moving between the list and a khata on a phone: pages slide the way you went. */
+::view-transition-old(.go-none), ::view-transition-new(.go-none) { animation: none; }
+::view-transition-old(.go-forward), ::view-transition-new(.go-forward),
+::view-transition-old(.go-back), ::view-transition-new(.go-back) { animation: none; }
+@media (max-width: 1023px) {
+  ::view-transition-group(.go-forward), ::view-transition-group(.go-back) { animation-duration: 0.26s; }
+  ::view-transition-old(.go-forward) { animation: to-left 0.26s var(--ease-out-soft) both; }
+  ::view-transition-new(.go-forward) { animation: from-right 0.26s var(--ease-out-soft) both; }
+  ::view-transition-old(.go-back) { animation: to-right 0.26s var(--ease-out-soft) both; z-index: 1; }
+  ::view-transition-new(.go-back) { animation: from-left 0.26s var(--ease-out-soft) both; }
+}
+@keyframes to-left { to { transform: translateX(-28%); opacity: 0.4; } }
+@keyframes from-right { from { transform: translateX(100%); } }
+@keyframes to-right { to { transform: translateX(100%); } }
+@keyframes from-left { from { transform: translateX(-28%); opacity: 0.4; } }
+
+.select-arrow { appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23646a82' stroke-width='2.5'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-size: 15px; background-position: right 11px center; background-repeat: no-repeat; }
+
+.no-bar { scrollbar-width: none; }
+.no-bar::-webkit-scrollbar { display: none; }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation: none !important; transition: none !important; }
+  *, *::before, *::after, ::view-transition-old(*), ::view-transition-new(*), ::view-transition-group(*) { animation-duration: 0.001s !important; animation-delay: 0s !important; transition-duration: 0.001s !important; }
 }
 
 @media print {
   html, body { background: white !important; }
   .no-print { display: none !important; }
-  .print-plain { box-shadow: none !important; border: 0 !important; }
+  .print-plain { border: 0 !important; }
+  .print-flow { height: auto !important; overflow: visible !important; }
   @page { margin: 14mm; }
 }

@@ -17,13 +17,13 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
     <div className="min-h-screen bg-canvas">
       <header className="flex items-center justify-between px-6 py-5">
         <Logo />
-        {existing.length > 0 && <Link href="/dashboard" className="text-sm font-semibold text-ink-600 hover:text-ink-900">Cancel</Link>}
+        {existing.length > 0 && <Link href="/dashboard" className="font-medium text-ink-600 hover:text-ink-900">Cancel</Link>}
       </header>
       <main className="mx-auto max-w-lg px-5 pt-4 pb-16">
         {!existing.length && <Steps at={3} />}
-        <h1 className="text-[28px] font-extrabold tracking-tight">{existing.length ? "Add another business" : `Welcome, ${user.name.split(" ")[0]}!`}</h1>
-        <p className="mt-1.5 mb-8 text-[15px] text-ink-500">{existing.length ? "Each business keeps its own customers, suppliers and ledger." : "Tell us a little about your shop. Three quick steps."}</p>
-        <div className="rounded-3xl border border-ink-100 bg-white p-6 shadow-[var(--shadow-card)] sm:p-8">
+        <h1 className="text-[32px] leading-tight font-semibold">{existing.length ? "Add another business" : `Welcome, ${user.name.split(" ")[0]}!`}</h1>
+        <p className="mt-1 mb-6 text-lg text-ink-600">{existing.length ? "Each business keeps its own customers, suppliers and ledger." : "Now set up your shop. You can change all of this later."}</p>
+        <div className="sheet p-5 sm:p-7">
           <OnboardingForm />
         </div>
       </main>
