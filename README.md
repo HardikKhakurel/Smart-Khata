@@ -79,6 +79,8 @@ scripts/seed.mjs           demo data
 2. Import this repository in Vercel and set `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN`.
 3. Optional demo data: run `npm run seed` locally with those two variables set; it copies the demo shop into the empty hosted database.
 
+The live site is at [smart-khata-gray.vercel.app](https://smart-khata-gray.vercel.app). Every push to `main` is deployed there automatically.
+
 Without an SMS gateway, sign-up codes are shown on screen (fine for a demo). Set `SMS_PROVIDER` and `SHOW_DEV_OTP=false` for real use, and `SHOW_DEMO_LOGIN=false` to hide the demo login hint.
 
 ## Roadmap
