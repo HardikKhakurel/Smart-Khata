@@ -4,6 +4,7 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { get, run, all } from "./db";
+import { SQL_NOW } from "./format";
 import { sendSms } from "./sms";
 
 export const SESSION_COOKIE = "sk_session";
@@ -74,7 +75,7 @@ export async function createSession(userId: number) {
   const h = await headers();
   const expires = new Date(Date.now() + SESSION_DAYS * 86400000);
   await run(
-    `INSERT INTO sessions (id, user_id, user_agent, ip, expires_at) VALUES (?,?,?,?,?)`,
+    `INSERT INTO sessions (id, user_id, user_agent, ip, expires_at, created_at, last_seen_at) VALUES (?,?,?,?,?,${SQL_NOW},${SQL_NOW})`,
     sha256(token),
     userId,
     (h.get("user-agent") ?? "").slice(0, 300),
@@ -116,8 +117,8 @@ export const getUser = cache(async (): Promise<User | null> => {
     return null;
   }
   // Touch at most every 5 minutes.
-  if (Date.now() - Date.parse(s.last_seen_at.replace(" ", "T")) > 5 * 60000) {
-    await run(`UPDATE sessions SET last_seen_at = datetime('now','localtime') WHERE id = ?`, sid);
+  if (Date.now() - Date.parse(s.last_seen_at.replace(" ", "T") + "+05:45") > 5 * 60000) {
+    await run(`UPDATE sessions SET last_seen_at = ${SQL_NOW} WHERE id = ?`, sid);
   }
   return (
     await get<User>(

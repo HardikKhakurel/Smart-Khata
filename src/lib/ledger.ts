@@ -1,7 +1,7 @@
 import "server-only";
 import crypto from "node:crypto";
 import { all, get, run, tx, audit } from "./db";
-import { nowLocal, todayLocal } from "./format";
+import { SQL_NOW, nowLocal, todayLocal } from "./format";
 
 export type PartyType = "customer" | "supplier";
 
@@ -130,8 +130,8 @@ export async function createParty(
   return await tx(async () => {
     const code = await nextCode(businessId, data.type);
     const r = await run(
-      `INSERT INTO parties (business_id, type, code, name, phone, email, address, opening_balance, notes, share_token)
-       VALUES (?,?,?,?,?,?,?,?,?,?)`,
+      `INSERT INTO parties (business_id, type, code, name, phone, email, address, opening_balance, notes, share_token, created_at, updated_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?,${SQL_NOW},${SQL_NOW})`,
       businessId,
       data.type,
       code,
@@ -159,7 +159,7 @@ export async function updateParty(
     const before = await get<Party>(`SELECT * FROM parties WHERE id = ? AND business_id = ?`, id, businessId);
     if (!before) throw new Error("Not found");
     await run(
-      `UPDATE parties SET name=?, phone=?, email=?, address=?, opening_balance=?, notes=?, updated_at=datetime('now','localtime') WHERE id=?`,
+      `UPDATE parties SET name=?, phone=?, email=?, address=?, opening_balance=?, notes=?, updated_at=${SQL_NOW} WHERE id=?`,
       data.name,
       data.phone || null,
       data.email || null,
@@ -176,7 +176,7 @@ export async function updateParty(
 export async function setArchived(businessId: number, userId: number, id: number, archived: boolean) {
   await tx(async () => {
     await run(
-      `UPDATE parties SET archived_at = ${archived ? "datetime('now','localtime')" : "NULL"}, updated_at = datetime('now','localtime') WHERE id = ? AND business_id = ?`,
+      `UPDATE parties SET archived_at = ${archived ? SQL_NOW : "NULL"}, updated_at = ${SQL_NOW} WHERE id = ? AND business_id = ?`,
       id,
       businessId,
     );
@@ -209,8 +209,8 @@ export async function createTxn(
     const ref = await nextRef(businessId);
     const txnAt = normaliseTxnAt(data.txn_at);
     const r = await run(
-      `INSERT INTO transactions (business_id, party_id, kind, amount, method, description, txn_at, ref_no, attachment, created_by)
-       VALUES (?,?,?,?,?,?,?,?,?,?)`,
+      `INSERT INTO transactions (business_id, party_id, kind, amount, method, description, txn_at, ref_no, attachment, created_by, created_at, updated_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?,${SQL_NOW},${SQL_NOW})`,
       businessId,
       data.party_id,
       data.kind,
@@ -258,7 +258,7 @@ export async function editTxn(
       txn_at: normaliseTxnAt(data.txn_at),
     };
     await run(
-      `UPDATE transactions SET amount=?, method=?, description=?, txn_at=?, updated_at=datetime('now','localtime') WHERE id=?`,
+      `UPDATE transactions SET amount=?, method=?, description=?, txn_at=?, updated_at=${SQL_NOW} WHERE id=?`,
       after.amount,
       after.method,
       after.description,
@@ -283,7 +283,7 @@ export async function reverseTxn(businessId: number, userId: number, id: number,
     const before = await get<Txn>(`SELECT * FROM transactions WHERE id = ? AND business_id = ?`, id, businessId);
     if (!before) throw new Error("Not found");
     if (before.status === "reversed") return;
-    await run(`UPDATE transactions SET status='reversed', reversal_reason=?, updated_at=datetime('now','localtime') WHERE id=?`, reason, id);
+    await run(`UPDATE transactions SET status='reversed', reversal_reason=?, updated_at=${SQL_NOW} WHERE id=?`, reason, id);
     await audit({ businessId, entity: "transaction", entityId: id, action: "reverse", before: { status: "active" }, after: { status: "reversed" }, reason, userId });
   });
 }

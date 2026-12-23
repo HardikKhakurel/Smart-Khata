@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { get, run, tx } from "@/lib/db";
+import { SQL_NOW } from "@/lib/format";
 import {
   checkOtp, createSession, destroySession, findUserByLogin, getUser, hashPassword, isValidPhone,
   issueOtp, normalizePhone, showDevOtp, verifyPassword,
@@ -53,7 +54,7 @@ export async function verifyPhoneAction(_: FormState, fd: FormData): Promise<For
   if (!user) redirect("/login");
   const err = await checkOtp(user.id, "verify_phone", String(fd.get("code") ?? ""));
   if (err) return { error: err };
-  await run(`UPDATE users SET phone_verified_at = datetime('now','localtime') WHERE id = ?`, user.id);
+  await run(`UPDATE users SET phone_verified_at = ${SQL_NOW} WHERE id = ?`, user.id);
   redirect("/onboarding");
 }
 
@@ -92,7 +93,7 @@ export async function resetPasswordAction(_: FormState, fd: FormData): Promise<F
   const err = await checkOtp(user.id, "reset_password", code);
   if (err) return { error: err, values: { login } };
   await tx(async () => {
-    await run(`UPDATE users SET password_hash = ?, phone_verified_at = COALESCE(phone_verified_at, datetime('now','localtime')) WHERE id = ?`, hashPassword(password), user.id);
+    await run(`UPDATE users SET password_hash = ?, phone_verified_at = COALESCE(phone_verified_at, ${SQL_NOW}) WHERE id = ?`, hashPassword(password), user.id);
     await run(`DELETE FROM sessions WHERE user_id = ?`, user.id); // sign out every device
   });
   await createSession(user.id);
