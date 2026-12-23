@@ -2,7 +2,7 @@
 // so callers check hasDevanagari() and fall back to the browser's "Save as PDF".
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
-import { dateTime, methodLabel } from "./format";
+import { dateTime, methodLabel, nowLocal, todayLocal } from "./format";
 
 export const hasDevanagari = (...s: (string | null | undefined)[]) => s.some((x) => x && /[ऀ-ॿ]/.test(x));
 
@@ -36,7 +36,7 @@ export function statementPdf(s: StatementInput) {
   doc.text([s.business.address, s.business.gstin ? `Tax no: ${s.business.gstin}` : null].filter(Boolean).join(", ") || "Smart Khata", 40, 58);
   doc.setFont("helvetica", "bold").setFontSize(11).setTextColor(255, 255, 255).text("Statement", W - 40, 40, { align: "right" });
   doc.setFont("helvetica", "normal").setFontSize(9).setTextColor(243, 220, 203);
-  doc.text(`Generated ${dateTime(new Date().toISOString().slice(0, 16))}`, W - 40, 58, { align: "right" });
+  doc.text(`Generated ${dateTime(nowLocal())}`, W - 40, 58, { align: "right" });
 
   doc.setTextColor(...ink);
   doc.setFont("helvetica", "bold").setFontSize(14).text(s.party.name, 40, 120);
@@ -92,7 +92,7 @@ export function statementPdf(s: StatementInput) {
     doc.text(`${i} / ${pages}`, W - 40, doc.internal.pageSize.getHeight() - 24, { align: "right" });
   }
   const safe = s.party.name.replace(/[^\w-]+/g, "_");
-  doc.save(`statement_${safe}_${new Date().toISOString().slice(0, 10)}.pdf`);
+  doc.save(`statement_${safe}_${todayLocal()}.pdf`);
 }
 
 export function statementCsv(s: StatementInput) {

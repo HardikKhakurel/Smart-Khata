@@ -1,7 +1,7 @@
 "use client";
 
 import { FileSpreadsheet } from "lucide-react";
-import { methodLabel } from "@/lib/format";
+import { methodLabel, todayLocal } from "@/lib/format";
 import { btn } from "@/components/ui";
 
 type Row = { txn_at: string; ref_no: string; party: string; party_type: string; kind: string; amount: number; method: string | null; description: string | null; status: string };
@@ -15,7 +15,7 @@ export function LedgerCsvButton({ rows }: { rows: Row[] }) {
     ];
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob(["﻿" + lines.join("\n")], { type: "text/csv;charset=utf-8" }));
-    a.download = `smart-khata-ledger-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `smart-khata-ledger-${todayLocal()}.csv`;
     a.click();
   };
   return <button onClick={download} disabled={!rows.length} className={btn("outline")}><FileSpreadsheet className="h-4 w-4" /> Excel (CSV)</button>;

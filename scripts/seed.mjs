@@ -9,6 +9,9 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 
+// The shop is in Nepal; hosted builds run on UTC.
+process.env.TZ = "Asia/Kathmandu";
+
 const root = process.cwd();
 const dataDir = process.env.SMART_KHATA_DATA_DIR ?? path.join(root, "data");
 const e = process.env;
