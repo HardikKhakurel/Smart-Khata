@@ -4,18 +4,30 @@
 
 ---
 
-![Dashboard](docs/screenshots/dashboard.png)
+![Today's page](docs/screenshots/dashboard.png)
 
-| Customer ledger | Chat-style quick entry |
+![A customer's khata](docs/screenshots/customer-ledger.png)
+
+| Landing page | On a phone |
 | --- | --- |
-| ![Customer ledger](docs/screenshots/customer-ledger.png) | ![Quick entry](docs/screenshots/quick-entry.png) |
+| ![Landing page](docs/screenshots/landing.png) | ![Today, a khata and a new entry on a phone](docs/screenshots/phone.png) |
+
+## Design
+
+The interface is modelled on the notebook it replaces: a red cloth cover with a stitched spine, white pages with blue ruling and a red margin line. Red amounts are always udhar and green amounts are always jama.
+
+- **Write first.** The entry box is on every screen (press `/`). It reads your sentence back as you type and shows the new balance before you save.
+- **Two columns, like paper.** A customer's khata opens beside the list of names on a computer, and slides over it on a phone.
+- **Count notes, not digits.** Tap banknotes in their real colours to add up an amount.
+- **Undo.** Every save can be undone from the message at the bottom. The entry is struck through, never erased.
+- Type is [Anek](https://github.com/EkType/Anek), one family drawn for both Latin and Devanagari.
 
 ## What it does
 
 - **Digital ledger (udhar &amp; jama)** for every customer and supplier: opening balance, debit and credit columns, running balance, reference numbers, notes and photo/PDF attachments.
-- **Chat-style quick entry** in English, Romanized Nepali or Devanagari: `sita le 1,200 tiryo esewa`, `राम लाई ५०० उधारो`, `hari 2k jama`. It shows a preview and asks before saving, and offers to create a new customer if the name is new.
+- **Chat-style quick entry** in English, Romanized Nepali or Devanagari: `sita le 1,200 tiryo esewa`, `राम लाई ५०० उधारो`, `hari 2k jama`. It shows what it understood before you save, knows that the 2 in `2 kg chini 300` is a quantity, and offers to create a new customer if the name is new.
 - **Honest records.** Balances follow one rule: *opening + credit given − payments received*. Entries are never deleted. Edits keep the old values and a reason, cancellations stay visible (struck through), and the audit log is append-only, enforced by database triggers.
-- **Dashboard** with money to receive and to pay, collections, udhar given, expenses and supplier payments for today, yesterday, this week, this month or any dates; daily collections, monthly in vs out, top dues and activity charts (each with a table view).
+- **Dashboard** with money to receive and to pay, collections, udhar given, expenses and supplier payments for today, yesterday, this week, this month or any dates; who owes the most, and charts for daily collections, monthly in and out, and entries written (each with a table view).
 - **Customers and suppliers**: search by name, number or ID, filter by owes / settled / advance / archived, sort by balance or activity, archive or delete (delete only when there is no history).
 - **Statements**: PDF, CSV for Excel, a printable ledger, and a read-only link to share on WhatsApp.
 - **Reminders** in English or Nepali by WhatsApp or SMS, logged on the customer.
@@ -53,6 +65,7 @@ db/001_init.sql            schema: users, sessions, OTPs, businesses, parties, t
 src/lib/ledger.ts          balances, running ledger, create / edit / cancel with audit
 src/lib/quick-entry.ts     the English + Nepali entry parser
 src/lib/dashboard.ts       dashboard figures and chart series
+src/components/shell/       the cover, navigation, and the shared entry forms, Saved and Undo
 src/app/actions/           server actions (auth, business, ledger)
 src/app/(auth)/            signup, verify, login, forgot / reset password
 src/app/(app)/             dashboard, customers, suppliers, ledger, expenses, settings

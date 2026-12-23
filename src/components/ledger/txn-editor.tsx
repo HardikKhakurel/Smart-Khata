@@ -13,13 +13,13 @@ type T = { id: number; kind: "credit" | "payment"; amount: number; method: strin
 export function TxnEditor({ txn }: { txn: T }) {
   const [mode, setMode] = useState<null | "edit" | "reverse">(null);
   return (
-    <div className="flex flex-wrap gap-2 border-t border-ink-100 px-6 py-4">
+    <div className="flex flex-wrap gap-2 border-t border-rule px-5 py-4">
       <Button variant="outline" onClick={() => setMode("edit")}><Pencil className="h-4 w-4" /> Edit entry</Button>
       <Button variant="danger" onClick={() => setMode("reverse")}><Undo2 className="h-4 w-4" /> Cancel entry</Button>
-      <Modal open={mode === "edit"} onClose={() => setMode(null)} title="Edit entry" subtitle="The original values are kept in the audit history.">
+      <Modal open={mode === "edit"} onClose={() => setMode(null)} title="Edit entry" note="The original values are kept in the audit history.">
         {mode === "edit" && <EditForm txn={txn} onDone={() => setMode(null)} />}
       </Modal>
-      <Modal open={mode === "reverse"} onClose={() => setMode(null)} title="Cancel this entry?" subtitle="It stays in the ledger, struck through, and stops counting toward the balance.">
+      <Modal open={mode === "reverse"} onClose={() => setMode(null)} title="Cancel this entry?" note="It stays in the ledger, struck through, and stops counting toward the balance.">
         {mode === "reverse" && <ReverseForm id={txn.id} />}
       </Modal>
     </div>
@@ -34,7 +34,7 @@ function EditForm({ txn, onDone }: { txn: T; onDone: () => void }) {
     <form action={action} className="space-y-4">
       {state?.error && <Alert>{state.error}</Alert>}
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Amount" error={f.amount}><Input name="amount" defaultValue={(txn.amount / 100).toString()} inputMode="decimal" className="num font-bold" /></Field>
+        <Field label="Amount" error={f.amount}><Input name="amount" defaultValue={(txn.amount / 100).toString()} inputMode="decimal" className="num font-semibold" /></Field>
         {txn.kind === "payment" ? (
           <Field label="Method"><Select name="method" defaultValue={txn.method ?? "cash"}>{PAYMENT_METHODS.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}</Select></Field>
         ) : <input type="hidden" name="method" value="" />}

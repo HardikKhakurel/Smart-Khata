@@ -2,36 +2,31 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, Users, Truck, BookOpenText, Wallet, Settings } from "lucide-react";
+import { BookOpen, CalendarDays, PenLine, ReceiptText, Truck, UsersRound } from "lucide-react";
 import { clsx } from "@/components/ui";
+import { useShop } from "./shop";
 
 const NAV = [
-  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/customers", label: "Customers", icon: Users },
+  { href: "/dashboard", label: "Today", icon: CalendarDays },
+  { href: "/customers", label: "Customers", icon: UsersRound },
   { href: "/suppliers", label: "Suppliers", icon: Truck },
-  { href: "/ledger", label: "Ledger", icon: BookOpenText },
-  { href: "/expenses", label: "Expenses", icon: Wallet },
-  { href: "/settings", label: "Settings", icon: Settings },
+  { href: "/ledger", label: "Ledger", icon: BookOpen },
+  { href: "/expenses", label: "Expenses", icon: ReceiptText },
 ];
+const isAt = (path: string, href: string) => path === href || path.startsWith(href + "/");
 
-export function SideNav({ labels }: { labels: Record<string, string> }) {
+/** Index tabs cut into the edge of the cover: the open one is the colour of the page behind it. */
+export function SpineNav() {
   const path = usePathname();
+  const { t } = useShop();
   return (
-    <nav className="space-y-1">
+    <nav aria-label="Main" className="mt-7 flex flex-col gap-1 pl-2">
       {NAV.map((n) => {
-        const active = path === n.href || path.startsWith(n.href + "/");
+        const on = isAt(path, n.href);
         return (
-          <Link
-            key={n.href}
-            href={n.href}
-            className={clsx(
-              "group flex items-center gap-3 rounded-xl px-3 py-2.5 text-[14px] font-semibold transition",
-              active ? "bg-white/10 text-white" : "text-ink-300 hover:bg-white/5 hover:text-white",
-            )}
-          >
-            <n.icon className={clsx("h-[18px] w-[18px]", active ? "text-jama-400" : "text-ink-400 group-hover:text-ink-200")} />
-            {labels[n.label] ?? n.label}
-            {active && <span className="ml-auto h-1.5 w-1.5 rounded-full bg-jama-400" />}
+          <Link key={n.href} href={n.href} aria-current={on ? "page" : undefined} className={clsx("flex h-[62px] flex-col items-center justify-center gap-1 rounded-l-lg pr-2 text-sm leading-none font-medium transition-colors duration-150 focus-visible:outline-white", on ? "bg-canvas text-cloth" : "text-white/85 hover:bg-white/10 hover:text-white")}>
+            <n.icon className="h-[22px] w-[22px]" strokeWidth={on ? 2.2 : 1.8} />
+            {t(n.label)}
           </Link>
         );
       })}
@@ -39,20 +34,29 @@ export function SideNav({ labels }: { labels: Record<string, string> }) {
   );
 }
 
-export function BottomNav({ labels }: { labels: Record<string, string> }) {
+export function BottomNav() {
   const path = usePathname();
-  const items = NAV.filter((n) => n.href !== "/settings" && n.href !== "/expenses");
+  const { t, openQuick } = useShop();
+  // Inside one khata the writing box takes the bottom of the screen instead.
+  if (/^\/(customers|suppliers)\/./.test(path)) return null;
+  const item = (n: (typeof NAV)[number]) => {
+    const on = isAt(path, n.href);
+    return (
+      <Link key={n.href} href={n.href} aria-current={on ? "page" : undefined} className={clsx("flex flex-col items-center justify-center gap-1 text-[13px] leading-none font-medium transition-transform active:scale-95", on ? "text-cloth" : "text-ink-500")}>
+        <n.icon className="h-[23px] w-[23px]" strokeWidth={on ? 2.2 : 1.8} />
+        {t(n.label)}
+      </Link>
+    );
+  };
   return (
-    <nav className="no-print fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-ink-100 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
-      {items.map((n) => {
-        const active = path === n.href || path.startsWith(n.href + "/");
-        return (
-          <Link key={n.href} href={n.href} className={clsx("flex flex-col items-center gap-1 py-2.5 text-[11px] font-semibold", active ? "text-ink-900" : "text-ink-400")}>
-            <n.icon className={clsx("h-5 w-5", active && "text-jama-600")} />
-            {labels[n.label] ?? n.label}
-          </Link>
-        );
-      })}
+    <nav aria-label="Main" className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-ink-200 bg-white pb-[env(safe-area-inset-bottom)] lg:hidden">
+      <div className="mx-auto grid h-16 max-w-lg grid-cols-5">
+        {NAV.slice(0, 2).map(item)}
+        <button onClick={openQuick} className="flex items-center justify-center" aria-label={t("Write")}>
+          <span className="flex h-12 w-12 items-center justify-center rounded-full bg-cloth text-white transition-transform active:scale-90"><PenLine className="h-[22px] w-[22px]" /></span>
+        </button>
+        {NAV.slice(2, 4).map(item)}
+      </div>
     </nav>
   );
 }

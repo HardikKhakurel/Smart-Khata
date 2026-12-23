@@ -1,179 +1,122 @@
 "use client";
 
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useTransition } from "react";
-import { ArrowUp, Sparkles, UserPlus, Loader2 } from "lucide-react";
+import { useMemo, useRef, useState, useTransition } from "react";
+import { CornerDownLeft, Loader2 } from "lucide-react";
 import { quickEntryAction } from "@/app/actions/ledger";
-import { parseQuickEntry, type QuickParse, type QuickParty } from "@/lib/quick-entry";
-import { money, methodLabel } from "@/lib/format";
-import { Avatar, clsx } from "@/components/ui";
+import { useShop, type ShopParty } from "@/components/shell/shop";
+import { parseQuickEntry } from "@/lib/quick-entry";
+import { methodLabel, money } from "@/lib/format";
+import { btn, clsx } from "@/components/ui";
+import { Segmented } from "@/components/ui/client";
 
-type Msg =
-  | { role: "user"; text: string }
-  | { role: "bot"; text: string; tone?: "jama" | "udhar" | "ink"; link?: string }
-  | { role: "confirm"; parse: QuickParse; text: string };
+type Kind = "credit" | "payment";
 
-const EXAMPLES = ["ram lai 500 udharo", "sita le 1200 tiryo esewa", "राम लाई ३०० उधारो", "hari 2k jama"];
-
-export function QuickEntry({ parties, currency, title = "Quick entry" }: { parties: QuickParty[]; currency: string; title?: string }) {
-  const [msgs, setMsgs] = useState<Msg[]>([]);
+/**
+ * Write an entry the way you'd say it. The line underneath reads it back as you type:
+ * who, udhar or jama, how much, and what their balance becomes. Enter saves.
+ */
+export function QuickEntry({ autoFocus, onSaved }: { autoFocus?: boolean; onSaved?: () => void }) {
+  const { parties, currency, saved, notify } = useShop();
   const [text, setText] = useState("");
+  const [kindPick, setKindPick] = useState<Kind | null>(null);
+  const [partyPick, setPartyPick] = useState<number | null>(null);
+  const [newType, setNewType] = useState<"customer" | "supplier">("customer");
   const [pending, start] = useTransition();
   const input = useRef<HTMLInputElement>(null);
-  const scroller = useRef<HTMLDivElement>(null);
-  const router = useRouter();
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const el = document.activeElement;
-      if (e.key === "/" && !(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement)) {
-        e.preventDefault();
-        input.current?.focus();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
-  useEffect(() => { scroller.current?.scrollTo({ top: 1e6, behavior: "smooth" }); }, [msgs]);
+  const active = useMemo(() => parties.filter((p) => !p.archived), [parties]);
+  const parse = useMemo(() => (text.trim() ? parseQuickEntry(text, active) : null), [text, active]);
+  const matches = (parse?.matches ?? []) as ShopParty[];
+  const party = matches.find((m) => m.id === partyPick) ?? (matches.length === 1 ? matches[0] : null);
+  const kind: Kind = kindPick ?? parse?.kind ?? "credit";
+  const type = party?.type ?? newType;
+  const isNew = !!parse?.nameGuess && !matches.length;
+  const ready = !!parse?.amount && (!!party || isNew);
+  const after = party && parse?.amount ? party.balance + (kind === "credit" ? parse.amount : -parse.amount) : null;
 
-  function submit(raw: string) {
-    const s = raw.trim();
-    if (!s) return;
-    setText("");
-    const parse = parseQuickEntry(s, parties);
-    const next: Msg[] = [...msgs.filter((m) => m.role !== "confirm"), { role: "user", text: s }];
-    if (!parse.amount) {
-      setMsgs([...next, { role: "bot", text: "I couldn't find an amount. Try “ram lai 500 udharo”.", tone: "ink" }]);
-      return;
-    }
-    if (!parse.nameGuess && !parse.matches.length) {
-      setMsgs([...next, { role: "bot", text: "Who is this for? Add a name, like “sita le 300 jama”.", tone: "ink" }]);
-      return;
-    }
-    setMsgs([...next, { role: "confirm", parse: { ...parse, kind: parse.kind }, text: s }]);
+  const first = (type: string, n: number) => active.filter((p) => p.type === type)[n]?.name.split(" ")[0].toLowerCase();
+  const examples = [`${first("customer", 0) ?? "ram"} lai 500 udharo`, `${first("customer", 1) ?? "sita"} le 1200 tiryo esewa`, "राम लाई ३०० उधारो"];
+
+  function edit(s: string) {
+    setText(s);
+    setKindPick(null);
+    setPartyPick(null);
   }
 
-  function save(parse: QuickParse, kind: "credit" | "payment", party: QuickParty | null, newType?: "customer" | "supplier") {
+  function save() {
+    if (!parse?.amount || !ready || pending) return;
     start(async () => {
       const res = await quickEntryAction({
-        partyId: party?.id,
-        newPartyName: party ? undefined : parse.nameGuess,
-        newPartyType: newType,
-        kind,
-        amount: parse.amount!,
-        method: kind === "payment" ? parse.method ?? "cash" : null,
-        description: parse.note || undefined,
-      });
-      if ("error" in res) {
-        setMsgs((m) => [...m.filter((x) => x.role !== "confirm"), { role: "bot", text: res.error!, tone: "udhar" }]);
-        return;
-      }
-      const isCust = res.partyType === "customer";
-      const bal = res.balance;
-      const balText = bal === 0 ? "All settled." : isCust ? (bal > 0 ? `${res.partyName} now owes ${money(bal, currency)}.` : `${res.partyName} has ${money(-bal, currency)} advance.`) : bal > 0 ? `You now owe ${res.partyName} ${money(bal, currency)}.` : `You have paid ${money(-bal, currency)} in advance.`;
-      setMsgs((m) => [
-        ...m.filter((x) => x.role !== "confirm"),
-        { role: "bot", tone: kind === "payment" ? "jama" : "udhar", text: `Saved ${res.ref}. ${balText}`, link: `/${res.partyType}s/${res.partyId}` },
-      ]);
-      router.refresh();
+        partyId: party?.id, newPartyName: party ? undefined : parse.nameGuess, newPartyType: newType, kind,
+        amount: parse.amount!, method: kind === "payment" ? (parse.method ?? "cash") : null, description: parse.note || undefined,
+      }).catch(() => ({ ok: undefined, error: "Not saved. Check your internet and try again." }));
+      if (!res.ok) return notify(res.error ?? "Not saved. Try again.", "error");
+      edit("");
+      saved({ id: res.id, partyId: res.partyId, partyName: res.partyName, partyType: res.partyType, kind, amount: parse.amount!, balance: res.balance });
+      onSaved?.();
       input.current?.focus();
     });
   }
 
   return (
-    <div className="flex h-full flex-col">
-      <div className="flex items-center gap-2 px-5 pt-5 pb-3">
-        <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-ink-900 text-jama-400"><Sparkles className="h-4 w-4" /></span>
-        <div className="flex-1">
-          <h3 className="text-[15px] font-bold">{title}</h3>
-          <p className="text-xs text-ink-500">Type it like you&apos;d say it. English, नेपाली or Romanized.</p>
-        </div>
-        <kbd className="hidden rounded-md border border-ink-200 bg-ink-50 px-1.5 py-0.5 font-mono text-[11px] text-ink-500 sm:block">/</kbd>
-      </div>
-      <div ref={scroller} className="flex-1 space-y-2.5 overflow-y-auto px-5 py-2" style={{ maxHeight: 280, minHeight: 120 }}>
-        {!msgs.length && (
-          <div className="flex flex-wrap gap-2 pt-1">
-            {EXAMPLES.map((e) => (
-              <button key={e} type="button" onClick={() => { setText(e); input.current?.focus(); }} className="rounded-full border border-dashed border-ink-300 px-3 py-1.5 text-[13px] text-ink-600 transition hover:border-ink-500 hover:bg-ink-50">
-                {e}
-              </button>
-            ))}
-          </div>
-        )}
-        {msgs.map((m, i) =>
-          m.role === "user" ? (
-            <div key={i} className="flex justify-end animate-rise"><span className="max-w-[85%] rounded-2xl rounded-br-md bg-ink-900 px-3.5 py-2 text-sm text-white">{m.text}</span></div>
-          ) : m.role === "bot" ? (
-            <div key={i} className="flex animate-rise">
-              <span className={clsx("max-w-[90%] rounded-2xl rounded-bl-md px-3.5 py-2 text-sm", m.tone === "jama" ? "bg-jama-50 text-jama-700" : m.tone === "udhar" ? "bg-udhar-50 text-udhar-700" : "bg-ink-50 text-ink-700")}>
-                {m.text} {m.link && <Link href={m.link} className="font-bold underline underline-offset-2">Open ledger</Link>}
-              </span>
-            </div>
-          ) : (
-            <Confirm key={i} parse={m.parse} currency={currency} pending={pending} onSave={save} />
-          ),
-        )}
-      </div>
+    <div>
       <form
-        onSubmit={(e) => { e.preventDefault(); submit(text); }}
-        className="m-3 mt-2 flex items-center gap-2 rounded-2xl border border-ink-200 bg-white p-1.5 pl-4 transition focus-within:border-ink-700 focus-within:ring-4 focus-within:ring-ink-100"
+        onSubmit={(e) => { e.preventDefault(); save(); }}
+        className="flex items-center rounded-lg border border-ink-300 bg-white transition-[border-color,box-shadow] duration-100 focus-within:border-pen focus-within:ring-3 focus-within:ring-pen/15"
       >
-        <input ref={input} value={text} onChange={(e) => setText(e.target.value)} placeholder="ram lai 500 udharo…" className="h-9 flex-1 bg-transparent text-[15px] outline-none placeholder:text-ink-400" aria-label="Quick ledger entry" />
-        <button disabled={!text.trim() || pending} className="flex h-9 w-9 items-center justify-center rounded-xl bg-ink-900 text-white transition hover:bg-ink-800 disabled:opacity-30" aria-label="Send">
-          {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowUp className="h-4 w-4" />}
+        <input
+          ref={input} data-write autoFocus={autoFocus} value={text} onChange={(e) => edit(e.target.value)} placeholder={examples[0]} aria-label="Write an entry" autoComplete="off" autoCapitalize="none" spellCheck={false} enterKeyHint="done"
+          className="h-14 min-w-0 flex-1 bg-transparent px-4 text-[21px] text-ink-900 outline-none placeholder:text-ink-400"
+        />
+        <button disabled={!ready || pending} className={btn(kind === "credit" ? "udhar" : "jama", "md", "mr-2 disabled:bg-ink-100 disabled:text-ink-500 disabled:opacity-100")}>
+          {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <CornerDownLeft className="h-4 w-4" />} Save
         </button>
       </form>
+
+      <div className="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-2 pt-2.5 text-base text-ink-600">
+        {!parse ? (
+          <>
+            <span className="text-[15px]">Try</span>
+            {examples.map((e) => (
+              <button key={e} type="button" onClick={() => { edit(e); input.current?.focus(); }} className="text-[15px] text-pen underline decoration-pen/30 underline-offset-4 hover:decoration-pen">{e}</button>
+            ))}
+          </>
+        ) : !parse.nameGuess && !matches.length ? (
+          <span>Who is it for? Add a name.</span>
+        ) : (
+          <>
+            {party ? (
+              <span className="font-semibold text-ink-900">{party.name}{matches.length > 1 && <button type="button" onClick={() => setPartyPick(null)} className="ml-2 text-[15px] font-medium text-pen">change</button>}</span>
+            ) : isNew ? (
+              <span className="flex flex-wrap items-center gap-2">New
+                <Segmented label="Customer or supplier" className="h-9! w-48" value={newType} onChange={setNewType} options={[{ value: "customer", label: "customer" }, { value: "supplier", label: "supplier" }]} />
+                <b className="font-semibold text-ink-900">{parse.nameGuess}</b>
+              </span>
+            ) : (
+              <span className="flex flex-wrap items-center gap-1.5">Which one?
+                {matches.map((m) => <button key={m.id} type="button" onClick={() => setPartyPick(m.id)} className="rounded-md border border-ink-300 bg-white px-2.5 py-1 font-medium text-ink-900 hover:border-ink-400">{m.name}</button>)}
+              </span>
+            )}
+            <KindSwitch kind={kind} type={type} onChange={setKindPick} />
+            {parse.amount ? (
+              <span className={clsx("num text-xl font-semibold", kind === "credit" ? "text-udhar-600" : "text-jama-600")}>{money(parse.amount, currency)}</span>
+            ) : <span>How much?</span>}
+            {(kind === "payment" && parse.method) || parse.note ? <span className="text-[15px]">{[kind === "payment" && parse.method && methodLabel(parse.method), parse.note].filter(Boolean).join(", ")}</span> : null}
+            {after !== null && <span className="text-[15px]">balance {money(party!.balance, currency)} becomes <b className="num font-semibold text-ink-900">{money(after, currency)}</b></span>}
+          </>
+        )}
+      </div>
     </div>
   );
 }
 
-function Confirm({ parse, currency, pending, onSave }: { parse: QuickParse; currency: string; pending: boolean; onSave: (p: QuickParse, k: "credit" | "payment", party: QuickParty | null, newType?: "customer" | "supplier") => void }) {
-  const [kind, setKind] = useState<"credit" | "payment">(parse.kind ?? "credit");
-  const [party, setParty] = useState<QuickParty | null>(parse.matches.length === 1 ? parse.matches[0] : null);
-  const type = party?.type ?? "customer";
-  const label = (k: "credit" | "payment") => (type === "customer" ? (k === "credit" ? "Udhar" : "Jama") : k === "credit" ? "Purchase" : "Paid");
+export function KindSwitch({ kind, type, onChange, className }: { kind: Kind; type: "customer" | "supplier"; onChange: (k: Kind) => void; className?: string }) {
+  const { t } = useShop();
   return (
-    <div className="animate-pop rounded-2xl border border-ink-100 bg-white p-3.5 shadow-[var(--shadow-card)]">
-      <div className="flex items-center justify-between gap-3">
-        <div className="inline-flex rounded-full bg-ink-50 p-0.5 text-[13px] font-semibold">
-          {(["credit", "payment"] as const).map((k) => (
-            <button key={k} type="button" onClick={() => setKind(k)} className={clsx("rounded-full px-3 py-1 transition", kind === k ? (k === "credit" ? "bg-udhar-600 text-white" : "bg-jama-600 text-white") : "text-ink-500")}>
-              {label(k)}
-            </button>
-          ))}
-        </div>
-        <span className={clsx("num text-xl font-extrabold", kind === "credit" ? "text-udhar-600" : "text-jama-600")}>{money(parse.amount!, currency)}</span>
-      </div>
-      {party ? (
-        <div className="mt-3 flex items-center gap-2.5">
-          <Avatar name={party.name} size={30} />
-          <span className="flex-1 text-sm font-bold">{party.name} <span className="font-normal text-ink-400 capitalize">· {party.type}</span></span>
-          {parse.matches.length > 1 && <button type="button" onClick={() => setParty(null)} className="text-xs font-semibold text-ink-500">Change</button>}
-        </div>
-      ) : parse.matches.length > 1 ? (
-        <div className="mt-3">
-          <p className="mb-1.5 text-xs font-semibold text-ink-500">Which {parse.nameGuess}?</p>
-          <div className="flex flex-wrap gap-1.5">{parse.matches.map((p) => <button key={p.id} type="button" onClick={() => setParty(p)} className="rounded-full border border-ink-200 px-3 py-1 text-[13px] font-semibold hover:bg-ink-50">{p.name}</button>)}</div>
-        </div>
-      ) : (
-        <p className="mt-3 text-sm text-ink-600">No one called <b>“{parse.nameGuess}”</b> yet.</p>
-      )}
-      {(parse.note || (kind === "payment" && parse.method)) && (
-        <p className="mt-2 text-xs text-ink-500">{[kind === "payment" && parse.method ? methodLabel(parse.method) : null, parse.note].filter(Boolean).join(" · ")}</p>
-      )}
-      <div className="mt-3 flex flex-wrap gap-2">
-        {party ? (
-          <button disabled={pending} onClick={() => onSave(parse, kind, party)} className={clsx("inline-flex h-9 items-center gap-1.5 rounded-xl px-4 text-[13px] font-bold text-white", kind === "credit" ? "bg-udhar-600 hover:bg-udhar-700" : "bg-jama-600 hover:bg-jama-700")}>
-            {pending && <Loader2 className="h-3.5 w-3.5 animate-spin" />} Save entry
-          </button>
-        ) : !parse.matches.length ? (
-          <>
-            <button disabled={pending} onClick={() => onSave(parse, kind, null, "customer")} className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-ink-900 px-3.5 text-[13px] font-bold text-white hover:bg-ink-800"><UserPlus className="h-3.5 w-3.5" /> New customer &amp; save</button>
-            <button disabled={pending} onClick={() => onSave(parse, kind, null, "supplier")} className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-ink-200 px-3.5 text-[13px] font-bold text-ink-700 hover:bg-ink-50">New supplier</button>
-          </>
-        ) : null}
-      </div>
-    </div>
+    <Segmented
+      label="Kind of entry" className={clsx("h-9! w-40", className)} value={kind} onChange={onChange}
+      tone={(k) => (k === "credit" ? "bg-udhar-600" : "bg-jama-600")}
+      options={type === "customer" ? [{ value: "credit", label: t("Udhar") }, { value: "payment", label: t("Jama") }] : [{ value: "credit", label: "Bought" }, { value: "payment", label: "Paid" }]}
+    />
   );
 }

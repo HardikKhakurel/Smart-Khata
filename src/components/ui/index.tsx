@@ -6,58 +6,51 @@ import { initials, money } from "@/lib/format";
 export { clsx };
 
 const btnBase =
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl font-semibold transition-all duration-150 active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-jama-400";
+  "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg font-medium select-none transition-[background-color,border-color,transform,opacity] duration-100 active:scale-[0.97] disabled:opacity-45 disabled:pointer-events-none";
 const btnVariants = {
-  primary: "bg-ink-900 text-white hover:bg-ink-800 shadow-sm",
-  jama: "bg-jama-600 text-white hover:bg-jama-700 shadow-sm",
-  udhar: "bg-udhar-600 text-white hover:bg-udhar-700 shadow-sm",
-  outline: "border border-ink-200 bg-white text-ink-800 hover:bg-ink-50 hover:border-ink-300",
-  ghost: "text-ink-700 hover:bg-ink-100",
-  danger: "border border-udhar-100 bg-udhar-50 text-udhar-700 hover:bg-udhar-100",
+  primary: "bg-ink-900 text-white hover:bg-ink-800",
+  jama: "bg-jama-600 text-white hover:bg-jama-700",
+  udhar: "bg-udhar-600 text-white hover:bg-udhar-700",
+  outline: "border border-ink-200 bg-white text-ink-800 hover:border-ink-300 hover:bg-ink-50",
+  ghost: "text-ink-700 hover:bg-ink-900/6",
+  danger: "text-udhar-700 hover:bg-udhar-50",
 };
-const btnSizes = { sm: "h-8 px-3 text-[13px]", md: "h-10 px-4 text-sm", lg: "h-12 px-5 text-[15px]" };
+const btnSizes = { sm: "h-9 px-3 text-[15px]", md: "h-10 px-4 text-[15px]", lg: "h-12 px-5 text-[17px]" };
 
 export type BtnVariant = keyof typeof btnVariants;
 export function btn(variant: BtnVariant = "primary", size: keyof typeof btnSizes = "md", extra?: string) {
   return clsx(btnBase, btnVariants[variant], btnSizes[size], extra);
 }
 
-export function Button({
-  variant = "primary",
-  size = "md",
-  className,
-  ...props
-}: ComponentProps<"button"> & { variant?: BtnVariant; size?: keyof typeof btnSizes }) {
+export function Button({ variant = "primary", size = "md", className, ...props }: ComponentProps<"button"> & { variant?: BtnVariant; size?: keyof typeof btnSizes }) {
   return <button className={btn(variant, size, className)} {...props} />;
 }
 
-export function LinkButton({
-  variant = "primary",
-  size = "md",
-  className,
-  ...props
-}: ComponentProps<typeof Link> & { variant?: BtnVariant; size?: keyof typeof btnSizes }) {
+export function LinkButton({ variant = "primary", size = "md", className, ...props }: ComponentProps<typeof Link> & { variant?: BtnVariant; size?: keyof typeof btnSizes }) {
   return <Link className={btn(variant, size, className)} {...props} />;
 }
 
-export function Card({ className, ...props }: ComponentProps<"div">) {
-  return <div className={clsx("rounded-[var(--radius-card)] border border-ink-100 bg-white shadow-[var(--shadow-card)]", className)} {...props} />;
+/** A white page on the desk. Used once or twice per screen, not around every number. */
+export function Sheet({ className, ...props }: ComponentProps<"section">) {
+  return <section className={clsx("sheet", className)} {...props} />;
 }
 
-export function CardHeader({ title, subtitle, action }: { title: ReactNode; subtitle?: ReactNode; action?: ReactNode }) {
+export function SheetHeader({ title, note, action }: { title: ReactNode; note?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="flex items-start justify-between gap-3 px-5 pt-5 pb-3">
+    <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-5 pt-4 pb-3">
       <div>
-        <h3 className="text-[15px] font-bold text-ink-900">{title}</h3>
-        {subtitle && <p className="mt-0.5 text-[13px] text-ink-500">{subtitle}</p>}
+        <h2 className="text-lg leading-snug font-semibold">{title}</h2>
+        {note && <p className="text-[15px] text-ink-500">{note}</p>}
       </div>
       {action}
     </div>
   );
 }
 
+export const linkCls = "font-medium text-pen underline-offset-3 hover:underline";
+
 export const inputCls =
-  "w-full rounded-xl border border-ink-200 bg-white px-3.5 h-11 text-[15px] text-ink-900 placeholder:text-ink-400 transition focus:border-ink-700 focus:outline-none focus:ring-4 focus:ring-ink-100 disabled:bg-ink-50";
+  "w-full rounded-lg border border-ink-300 bg-white px-3.5 h-11 text-[17px] text-ink-900 placeholder:text-ink-400 transition-[border-color,box-shadow] duration-100 hover:border-ink-400 focus:border-pen focus:outline-none focus:ring-3 focus:ring-pen/15 disabled:bg-ink-50";
 
 export function Input({ className, ...props }: ComponentProps<"input">) {
   return <input className={clsx(inputCls, className)} {...props} />;
@@ -66,74 +59,62 @@ export function Textarea({ className, ...props }: ComponentProps<"textarea">) {
   return <textarea className={clsx(inputCls, "h-auto min-h-20 py-2.5", className)} {...props} />;
 }
 export function Select({ className, ...props }: ComponentProps<"select">) {
-  return <select className={clsx(inputCls, "appearance-none bg-[url('data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%2212%22 height=%2212%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%235a7294%22 stroke-width=%222.5%22><path d=%22m6 9 6 6 6-6%22/></svg>')] bg-[length:14px] bg-[right_14px_center] bg-no-repeat pr-9", className)} {...props} />;
+  return <select className={clsx(inputCls, "select-arrow pr-9", className)} {...props} />;
 }
 
 export function Field({ label, hint, error, children, className }: { label: ReactNode; hint?: ReactNode; error?: string; children: ReactNode; className?: string }) {
   return (
     <label className={clsx("block", className)}>
-      <span className="mb-1.5 block text-[13px] font-semibold text-ink-700">{label}</span>
+      <span className="mb-1 block text-[15px] font-medium text-ink-700">{label}</span>
       {children}
-      {error ? <span className="mt-1 block text-xs font-medium text-udhar-600">{error}</span> : hint ? <span className="mt-1 block text-xs text-ink-500">{hint}</span> : null}
+      {error ? <span className="mt-1 block text-sm font-medium text-udhar-600">{error}</span> : hint ? <span className="mt-1 block text-sm text-ink-500">{hint}</span> : null}
     </label>
   );
 }
+export const Optional = () => <span className="font-normal text-ink-500">(optional)</span>;
 
-export function Badge({ tone = "ink", children, className }: { tone?: "ink" | "jama" | "udhar" | "saffron"; children: ReactNode; className?: string }) {
-  const tones = {
-    ink: "bg-ink-100 text-ink-700",
-    jama: "bg-jama-100 text-jama-700",
-    udhar: "bg-udhar-100 text-udhar-700",
-    saffron: "bg-saffron-100 text-[#8a5a12]",
-  };
-  return <span className={clsx("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11.5px] font-semibold", tones[tone], className)}>{children}</span>;
+export function Tag({ tone = "ink", children }: { tone?: "ink" | "jama" | "saffron"; children: ReactNode }) {
+  const tones = { ink: "bg-ink-100 text-ink-700", jama: "bg-jama-100 text-jama-700", saffron: "bg-saffron-100 text-saffron-700" };
+  return <span className={clsx("inline-flex items-center rounded px-1.5 text-[13px] leading-5 font-medium", tones[tone])}>{children}</span>;
 }
 
-const AVATAR_COLORS = ["bg-[#e8eefb] text-[#2c4c8f]", "bg-[#e5f6ef] text-[#09734f]", "bg-[#fdeee6] text-[#a64b1c]", "bg-[#f1e9fb] text-[#6b3fa0]", "bg-[#fbeaf0] text-[#a33a63]", "bg-[#e6f4f8] text-[#1f6e86]"];
-export function Avatar({ name, size = 40, className }: { name: string; size?: number; className?: string }) {
-  const idx = [...name].reduce((a, c) => a + c.charCodeAt(0), 0) % AVATAR_COLORS.length;
+/** Initials block for the shop and the signed-in person. Customers are shown by name alone, as in a khata. */
+export function Monogram({ name, size = 36, className }: { name: string; size?: number; className?: string }) {
   return (
-    <span
-      className={clsx("inline-flex shrink-0 items-center justify-center rounded-full font-bold", AVATAR_COLORS[idx], className)}
-      style={{ width: size, height: size, fontSize: size * 0.36 }}
-    >
+    <span className={clsx("inline-flex shrink-0 items-center justify-center rounded-md leading-none font-semibold", className)} style={{ width: size, height: size, fontSize: size * 0.42 }}>
       {initials(name) || "?"}
     </span>
   );
 }
 
-/** Balance shown with meaning: for customers >0 is "will get", for suppliers >0 is "will give". */
-export function BalanceText({ paisa, currency, type, className, showLabel = true }: { paisa: number; currency: string; type: "customer" | "supplier"; className?: string; showLabel?: boolean }) {
-  if (paisa === 0) return <span className={clsx("num font-bold text-ink-500", className)}>{money(0, currency)}{showLabel && <span className="ml-1.5 text-xs font-medium">settled</span>}</span>;
-  const due = paisa > 0;
-  const label = type === "customer" ? (due ? "to receive" : "advance") : due ? "to pay" : "advance paid";
-  const tone = type === "customer" ? (due ? "text-udhar-600" : "text-jama-600") : due ? "text-udhar-600" : "text-jama-600";
-  return (
-    <span className={clsx("num font-bold", tone, className)}>
-      {money(Math.abs(paisa), currency)}
-      {showLabel && <span className="ml-1.5 text-xs font-medium opacity-80">{label}</span>}
-    </span>
-  );
+/** What a balance means in words. Customers: positive is owed to the shop. Suppliers: positive is owed by the shop. */
+export function balanceWord(paisa: number, type: "customer" | "supplier") {
+  if (paisa === 0) return "settled";
+  return type === "customer" ? (paisa > 0 ? "to receive" : "advance") : paisa > 0 ? "to pay" : "advance paid";
+}
+export const balanceTone = (paisa: number) => (paisa > 0 ? "text-udhar-600" : paisa < 0 ? "text-jama-600" : "text-ink-500");
+
+/** A figure inside a ledger column: no currency, because the column is already money. */
+export function plain(paisa: number, currency = "NPR") {
+  return money(paisa, currency).replace(/^(-?)\D+/, "$1");
 }
 
-export function EmptyState({ icon, title, body, action }: { icon?: ReactNode; title: string; body?: ReactNode; action?: ReactNode }) {
+export function EmptyState({ title, body, action }: { title: string; body?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="flex flex-col items-center justify-center px-6 py-14 text-center">
-      {icon && <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-ink-50 text-ink-500">{icon}</div>}
-      <p className="text-[15px] font-bold text-ink-900">{title}</p>
-      {body && <p className="mt-1 max-w-sm text-sm text-ink-500">{body}</p>}
+    <div className="px-5 py-12">
+      <p className="text-lg font-semibold">{title}</p>
+      {body && <p className="mt-1 max-w-md text-ink-600">{body}</p>}
       {action && <div className="mt-5">{action}</div>}
     </div>
   );
 }
 
-export function PageHeader({ title, subtitle, actions, back }: { title: ReactNode; subtitle?: ReactNode; actions?: ReactNode; back?: ReactNode }) {
+export function PageHeader({ title, note, actions }: { title: ReactNode; note?: ReactNode; actions?: ReactNode }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <div className="mb-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
       <div className="min-w-0">
-        {back}
-        <h1 className="text-[26px] font-extrabold tracking-tight text-ink-900">{title}</h1>
-        {subtitle && <p className="mt-1 text-sm text-ink-500">{subtitle}</p>}
+        <h1 className="text-[28px] leading-tight font-semibold tracking-[-0.01em]">{title}</h1>
+        {note && <p className="mt-0.5 max-w-xl text-ink-600">{note}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
@@ -141,10 +122,6 @@ export function PageHeader({ title, subtitle, actions, back }: { title: ReactNod
 }
 
 export function Alert({ tone = "udhar", children }: { tone?: "udhar" | "jama" | "saffron"; children: ReactNode }) {
-  const tones = {
-    udhar: "border-udhar-100 bg-udhar-50 text-udhar-700",
-    jama: "border-jama-100 bg-jama-50 text-jama-700",
-    saffron: "border-saffron-100 bg-saffron-100/50 text-[#7a4f0f]",
-  };
-  return <div className={clsx("rounded-xl border px-3.5 py-2.5 text-sm font-medium", tones[tone])}>{children}</div>;
+  const tones = { udhar: "bg-udhar-50 text-udhar-700", jama: "bg-jama-50 text-jama-700", saffron: "bg-saffron-100/60 text-saffron-700" };
+  return <div role={tone === "udhar" ? "alert" : "status"} className={clsx("rounded-lg px-3.5 py-2.5 text-[15px]", tones[tone])}>{children}</div>;
 }

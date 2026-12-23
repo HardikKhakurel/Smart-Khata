@@ -1,12 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useState } from "react";
+import { useActionState, useRef, useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import {
   forgotPasswordAction, loginAction, resendOtpAction, resetPasswordAction, signupAction, verifyPhoneAction, type FormState,
 } from "@/app/actions/auth";
-import { Alert, Field, Input, inputCls } from "@/components/ui";
+import { Alert, Button, Field, Input, Optional, inputCls } from "@/components/ui";
 import { SubmitButton } from "@/components/ui/client";
 
 function Password({ name = "password", autoComplete, error, label = "Password" }: { name?: string; autoComplete: string; error?: string; label?: string }) {
@@ -23,10 +23,17 @@ function Password({ name = "password", autoComplete, error, label = "Password" }
   );
 }
 
-export function LoginForm({ next }: { next?: string }) {
+export function LoginForm({ next, demo }: { next?: string; demo?: boolean }) {
+  const form = useRef<HTMLFormElement>(null);
+  const openDemo = () => {
+    const f = form.current!;
+    (f.elements.namedItem("login") as HTMLInputElement).value = "9800000000";
+    (f.elements.namedItem("password") as HTMLInputElement).value = "demo1234";
+    f.requestSubmit();
+  };
   const [state, action] = useActionState<FormState, FormData>(loginAction, undefined);
   return (
-    <form action={action} className="space-y-4">
+    <form ref={form} action={action} className="space-y-4">
       {state?.error && <Alert>{state.error}</Alert>}
       <input type="hidden" name="next" value={next ?? ""} />
       <Field label="Mobile number or email">
@@ -34,9 +41,10 @@ export function LoginForm({ next }: { next?: string }) {
       </Field>
       <Password autoComplete="current-password" />
       <div className="flex justify-end">
-        <Link href="/forgot-password" className="text-[13px] font-semibold text-ink-600 hover:text-ink-900">Forgot password?</Link>
+        <Link href="/forgot-password" className="text-[15px] font-medium text-pen underline-offset-3 hover:underline">Forgot password?</Link>
       </div>
-      <SubmitButton size="lg" className="w-full" pendingText="Signing in…">Log in</SubmitButton>
+      <SubmitButton size="lg" className="w-full" pendingText="Opening…">Log in</SubmitButton>
+      {demo && <Button type="button" variant="outline" size="lg" className="w-full" onClick={openDemo}>Look around the demo shop</Button>}
     </form>
   );
 }
@@ -50,10 +58,9 @@ export function SignupForm() {
       {state?.error && <Alert>{state.error}</Alert>}
       <Field label="Your name" error={f.name}><Input name="name" autoComplete="name" placeholder="Hari Bahadur" defaultValue={v.name} required autoFocus /></Field>
       <Field label="Mobile number" error={f.phone} hint="We send a 6-digit code to verify it."><Input name="phone" type="tel" autoComplete="tel" placeholder="98XXXXXXXX" defaultValue={v.phone} required /></Field>
-      <Field label={<>Email <span className="font-normal text-ink-400">(optional)</span></>} error={f.email}><Input name="email" type="email" autoComplete="email" placeholder="you@shop.com" defaultValue={v.email} /></Field>
+      <Field label={<>Email <Optional /></>} error={f.email}><Input name="email" type="email" autoComplete="email" placeholder="you@shop.com" defaultValue={v.email} /></Field>
       <Password autoComplete="new-password" error={f.password} />
       <SubmitButton size="lg" className="w-full" pendingText="Creating account…">Create account</SubmitButton>
-      <p className="text-center text-xs text-ink-500">By continuing you agree to keep your shop&apos;s records honest. We do too.</p>
     </form>
   );
 }
@@ -69,17 +76,17 @@ export function VerifyForm({ phone, devOtp }: { phone: string; devOtp?: string }
         {resend?.error && <Alert>{resend.error}</Alert>}
         {resend?.ok && <Alert tone="jama">{resend.ok}</Alert>}
         <Field label={`Code sent to ${phone}`}>
-          <Input name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} pattern="\d{6}" placeholder="••••••" className="text-center text-2xl font-bold tracking-[0.6em] h-14" required autoFocus />
+          <Input name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} pattern="\d{6}" placeholder="••••••" className="text-center text-2xl font-semibold tracking-[0.6em] h-14" required autoFocus />
         </Field>
         {shown && (
           <Alert tone="saffron">
-            No SMS gateway is set up yet, so your code is <b className="font-mono tracking-widest">{shown}</b>. It is also printed in the server terminal.
+            This demo doesn&apos;t send SMS yet. Your code is <b className="num tracking-widest">{shown}</b>.
           </Alert>
         )}
         <SubmitButton size="lg" className="w-full" pendingText="Checking…">Verify number</SubmitButton>
       </form>
       <form action={resendAction} className="text-center">
-        <button className="text-[13px] font-semibold text-ink-600 hover:text-ink-900">Didn&apos;t get it? Send a new code</button>
+        <button className="text-[15px] font-medium text-pen underline-offset-3 hover:underline">Didn&apos;t get it? Send a new code</button>
       </form>
     </div>
   );
@@ -102,8 +109,8 @@ export function ResetForm({ login, devOtp }: { login: string; devOtp?: string })
     <form action={action} className="space-y-4">
       {state?.error && <Alert>{state.error}</Alert>}
       <input type="hidden" name="login" value={login} />
-      <Field label="6-digit code"><Input name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="••••••" className="text-center text-xl font-bold tracking-[0.5em]" defaultValue={state?.values?.code} required autoFocus /></Field>
-      {devOtp && <Alert tone="saffron">No SMS gateway is set up yet, so your reset code is <b className="font-mono tracking-widest">{devOtp}</b>.</Alert>}
+      <Field label="6-digit code"><Input name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="••••••" className="text-center text-xl font-semibold tracking-[0.5em]" defaultValue={state?.values?.code} required autoFocus /></Field>
+      {devOtp && <Alert tone="saffron">This demo doesn&apos;t send SMS yet. Your reset code is <b className="num tracking-widest">{devOtp}</b>.</Alert>}
       <Password autoComplete="new-password" label="New password" error={state?.fieldErrors?.password} />
       <SubmitButton size="lg" className="w-full" pendingText="Saving…">Set new password</SubmitButton>
     </form>

@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, History, Paperclip } from "lucide-react";
 import { requireBusiness } from "@/lib/auth";
 import { auditFor, getTxn } from "@/lib/ledger";
 import { dateTime, methodLabel, money } from "@/lib/format";
-import { Badge, Card, CardHeader, clsx } from "@/components/ui";
-import { kindLabelServer } from "@/components/ledger/labels";
+import { Sheet, Tag, clsx, linkCls } from "@/components/ui";
+import { BackLink } from "@/components/party/back-link";
+import { Desk } from "@/components/shell/mobile-cover";
+import { kindLabel } from "@/components/ledger/labels";
 import { TxnEditor } from "@/components/ledger/txn-editor";
 
 export const metadata = { title: "Entry" };
@@ -18,66 +19,54 @@ export default async function TxnPage({ params }: { params: Promise<{ id: string
   if (!tx) notFound();
   const history = await auditFor("transaction", tx.id, business.id);
   const cur = business.currency;
+  const isC = tx.party_type === "customer";
   const rev = tx.status === "reversed";
   const fmt = (k: string, v: unknown) => (v === null || v === undefined || v === "" ? "—" : k === "amount" ? money(Number(v), cur) : k === "method" ? methodLabel(String(v)) : k === "txn_at" ? dateTime(String(v)) : String(v));
 
-  return (
-    <div className="mx-auto max-w-3xl space-y-5">
-      <Link href={`/${tx.party_type}s/${tx.party_id}`} className="inline-flex items-center gap-1 text-sm font-semibold text-ink-500 hover:text-ink-900"><ArrowLeft className="h-4 w-4" /> {tx.party_name}</Link>
-      <Card className="overflow-hidden">
-        <div className={clsx("p-6", rev ? "bg-ink-50" : tx.kind === "payment" ? "bg-jama-50" : "bg-udhar-50")}>
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge tone={tx.kind === "payment" ? "jama" : "udhar"}>{kindLabelServer(tx.kind, tx.party_type)}</Badge>
-            <span className="font-mono text-xs text-ink-500">{tx.ref_no}</span>
-            {rev && <Badge tone="saffron">Cancelled</Badge>}
-          </div>
-          <p className={clsx("num mt-3 text-[40px] leading-none font-extrabold tracking-tight", rev ? "text-ink-400 line-through" : tx.kind === "payment" ? "text-jama-700" : "text-udhar-700")}>{money(tx.amount, cur)}</p>
-          <p className="mt-2 text-sm text-ink-600">{tx.party_type === "customer" ? (tx.kind === "payment" ? "from" : "to") : tx.kind === "payment" ? "to" : "from"} <Link className="font-bold hover:underline" href={`/${tx.party_type}s/${tx.party_id}`}>{tx.party_name}</Link></p>
-        </div>
-        <dl className="grid grid-cols-2 gap-x-6 gap-y-4 p-6 text-sm sm:grid-cols-3">
-          <div><dt className="text-xs font-semibold text-ink-500">Date and time</dt><dd className="font-semibold">{dateTime(tx.txn_at)}</dd></div>
-          {tx.kind === "payment" && <div><dt className="text-xs font-semibold text-ink-500">Payment method</dt><dd className="font-semibold">{methodLabel(tx.method)}</dd></div>}
-          <div><dt className="text-xs font-semibold text-ink-500">Recorded</dt><dd className="font-semibold">{dateTime(tx.created_at)}</dd></div>
-          <div className="col-span-2 sm:col-span-3"><dt className="text-xs font-semibold text-ink-500">Description</dt><dd>{tx.description || "—"}</dd></div>
-          {tx.attachment && (
-            <div className="col-span-2 sm:col-span-3">
-              <dt className="mb-1 text-xs font-semibold text-ink-500">Attachment</dt>
-              <dd>
-                <a href={`/api/attachments/${tx.attachment}`} target="_blank" className="inline-flex items-center gap-1.5 font-semibold text-ink-700 hover:underline"><Paperclip className="h-4 w-4" /> Open attachment</a>
-                {!tx.attachment.endsWith(".pdf") && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={`/api/attachments/${tx.attachment}`} alt="Attachment" className="mt-2 max-h-64 rounded-xl border border-ink-100" />
-                )}
-              </dd>
-            </div>
-          )}
-          {rev && <div className="col-span-2 sm:col-span-3"><dt className="text-xs font-semibold text-ink-500">Cancellation reason</dt><dd>{tx.reversal_reason}</dd></div>}
-        </dl>
-        {!rev && <TxnEditor txn={{ id: tx.id, kind: tx.kind, amount: tx.amount, method: tx.method, description: tx.description, txn_at: tx.txn_at }} />}
-      </Card>
+  const row = (k: string, v: React.ReactNode) => <div className="flex flex-wrap justify-between gap-x-6 border-t border-rule px-5 py-2.5"><dt className="text-ink-600">{k}</dt><dd className="text-right font-medium">{v}</dd></div>;
 
-      <Card>
-        <CardHeader title={<span className="inline-flex items-center gap-2"><History className="h-4 w-4" /> Audit history</span>} subtitle="Every change to this entry, in order. This log cannot be edited." />
-        <ol className="relative mx-5 mb-5 border-l-2 border-ink-100">
+  return (
+    <Desk className="max-w-2xl!">
+      <BackLink href={`/${tx.party_type}s/${tx.party_id}`} label={tx.party_name} />
+      <Sheet className="mt-2">
+        <div className="px-5 pt-5 pb-5">
+          <h1 className="flex flex-wrap items-center gap-2 text-lg font-medium text-ink-700">{kindLabel(tx.kind, tx.party_type)} {rev && <Tag tone="saffron">Cancelled</Tag>}</h1>
+          <p className={clsx("num text-[44px] leading-tight font-semibold", rev ? "text-ink-500 line-through" : tx.kind === "payment" ? "text-jama-600" : "text-udhar-600")}>{money(tx.amount, cur)}</p>
+          <p className="text-lg">{tx.description || <span className="text-ink-600">No description</span>}</p>
+        </div>
+        <dl>
+          {row(isC ? "Customer" : "Supplier", <Link className={linkCls} href={`/${tx.party_type}s/${tx.party_id}`}>{tx.party_name}</Link>)}
+          {row("When", <span className="num">{dateTime(tx.txn_at)}</span>)}
+          {tx.kind === "payment" && row("Paid by", methodLabel(tx.method))}
+          {row("Reference", <span className="num">{tx.ref_no}</span>)}
+          {rev && row("Why it was cancelled", tx.reversal_reason)}
+          {tx.attachment && row("Bill", <a href={`/api/attachments/${tx.attachment}`} target="_blank" className={linkCls}>Open attachment</a>)}
+        </dl>
+        {tx.attachment && !tx.attachment.endsWith(".pdf") && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={`/api/attachments/${tx.attachment}`} alt="Bill photo" className="mx-5 mb-5 max-h-80 rounded-md border border-ink-200" />
+        )}
+        {!rev && <TxnEditor txn={{ id: tx.id, kind: tx.kind, amount: tx.amount, method: tx.method, description: tx.description, txn_at: tx.txn_at }} />}
+      </Sheet>
+
+      <section className="mt-8">
+        <h2 className="text-lg font-semibold">History</h2>
+        <p className="text-ink-600">Every change to this entry. It can&apos;t be edited or removed.</p>
+        <ol className="mt-3 space-y-4 border-l border-margin pl-5">
           {history.map((h) => {
             const before = h.before_json ? (JSON.parse(h.before_json) as Record<string, unknown>) : {};
             const after = h.after_json ? (JSON.parse(h.after_json) as Record<string, unknown>) : {};
             const changed = h.action === "edit" ? Object.keys(after).filter((k) => JSON.stringify(before[k]) !== JSON.stringify(after[k])) : [];
             return (
-              <li key={h.id} className="ml-5 pb-5 last:pb-0">
-                <span className={clsx("absolute -left-[7px] mt-1.5 h-3 w-3 rounded-full ring-4 ring-white", h.action === "create" ? "bg-jama-500" : h.action === "reverse" ? "bg-udhar-500" : "bg-saffron-500")} />
-                <p className="text-sm font-bold capitalize">{h.action === "reverse" ? "Cancelled" : h.action === "create" ? "Created" : "Edited"} <span className="font-normal text-ink-500">by {h.user_name ?? "system"} · {dateTime(h.created_at)}</span></p>
-                {h.reason && <p className="mt-0.5 text-sm text-ink-600">“{h.reason}”</p>}
-                {changed.length > 0 && (
-                  <ul className="mt-1.5 space-y-0.5 text-xs">
-                    {changed.map((k) => <li key={k}><span className="font-semibold">{FIELD_NAMES[k] ?? k}:</span> <span className="text-ink-400 line-through">{fmt(k, before[k])}</span> → <span className="font-semibold text-ink-800">{fmt(k, after[k])}</span></li>)}
-                  </ul>
-                )}
+              <li key={h.id}>
+                <p><b className="font-semibold">{h.action === "reverse" ? "Cancelled" : h.action === "create" ? "Written" : "Edited"}</b> <span className="text-ink-600">by {h.user_name ?? "system"}, {dateTime(h.created_at)}</span></p>
+                {h.reason && <p className="text-ink-700">“{h.reason}”</p>}
+                {changed.map((k) => <p key={k} className="text-ink-700">{FIELD_NAMES[k] ?? k}: <s className="text-ink-500">{fmt(k, before[k])}</s> now <b className="font-semibold text-ink-900">{fmt(k, after[k])}</b></p>)}
               </li>
             );
           })}
         </ol>
-      </Card>
-    </div>
+      </section>
+    </Desk>
   );
 }
