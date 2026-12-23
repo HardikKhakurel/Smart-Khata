@@ -26,7 +26,7 @@ export async function signupAction(_: FormState, fd: FormData): Promise<FormStat
   if (!parsed.success) return { fieldErrors: fe(parsed.error), values: vals(fd) };
   const { name, phone, email, password } = parsed.data;
   const mail = email ? email.toLowerCase() : null;
-  if (await get(`SELECT 1 FROM users WHERE phone = ?`, phone)) return { fieldErrors: { phone: "This number already has an account. Try logging in." }, values: vals(fd) };
+  if (await findUserByLogin(phone)) return { fieldErrors: { phone: "This number already has an account. Try logging in." }, values: vals(fd) };
   if (mail && await get(`SELECT 1 FROM users WHERE email = ?`, mail)) return { fieldErrors: { email: "This email already has an account." }, values: vals(fd) };
   const id = await tx(async () => Number((await run(`INSERT INTO users (name, phone, email, password_hash) VALUES (?,?,?,?)`, name, phone, mail, hashPassword(password))).lastInsertRowid));
   await createSession(id);
@@ -47,6 +47,14 @@ export async function loginAction(_: FormState, fd: FormData): Promise<FormState
 export async function logoutAction() {
   await destroySession();
   redirect("/login");
+}
+
+/** Signed up with the wrong number: drop the unverified account so its email can be used again. */
+export async function startOverAction() {
+  const user = await getUser();
+  await destroySession();
+  if (user) await run(`DELETE FROM users WHERE id = ? AND phone_verified_at IS NULL AND NOT EXISTS (SELECT 1 FROM businesses WHERE owner_id = users.id)`, user.id);
+  redirect("/signup");
 }
 
 export async function verifyPhoneAction(_: FormState, fd: FormData): Promise<FormState> {

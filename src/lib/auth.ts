@@ -4,7 +4,7 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { get, run, all } from "./db";
-import { SQL_NOW } from "./format";
+import { SQL_NOW, devanagariToLatin } from "./format";
 import { sendSms } from "./sms";
 
 export const SESSION_COOKIE = "sk_session";
@@ -57,12 +57,16 @@ const sha256 = (s: string) => crypto.createHash("sha256").update(s).digest("hex"
 
 // ---------- phone numbers ----------
 
-/** Normalises Nepali / Indian mobile numbers to digits, keeping a leading + country code if given. */
+/**
+ * One stored form per number, however it was typed. Nepali mobiles become the plain 98XXXXXXXX,
+ * with or without +977 and in either script. Other countries keep their + code.
+ */
 export function normalizePhone(input: string) {
-  const trimmed = input.trim();
-  const digits = trimmed.replace(/\D/g, "");
-  if (trimmed.startsWith("+")) return "+" + digits;
-  return digits;
+  const typed = devanagariToLatin(input).trim();
+  const digits = typed.replace(/\D/g, "").replace(/^00/, "");
+  const nepali = digits.match(/^977(9\d{9})$/);
+  if (nepali) return nepali[1];
+  return typed.startsWith("+") || typed.startsWith("00") ? "+" + digits : digits;
 }
 export function isValidPhone(p: string) {
   return /^\+?\d{7,15}$/.test(p);
@@ -209,7 +213,7 @@ export async function checkOtp(userId: number, purpose: "verify_phone" | "reset_
   if (row.attempts >= OTP_MAX_ATTEMPTS) return "Too many wrong attempts. Please request a new code.";
   const ok = crypto.timingSafeEqual(
     Buffer.from(row.code_hash),
-    Buffer.from(sha256(`${userId}:${purpose}:${code.trim()}`)),
+    Buffer.from(sha256(`${userId}:${purpose}:${devanagariToLatin(code).trim()}`)),
   );
   if (!ok) {
     await run(`UPDATE otp_codes SET attempts = attempts + 1 WHERE id = ?`, row.id);
@@ -222,5 +226,7 @@ export async function checkOtp(userId: number, purpose: "verify_phone" | "reset_
 export async function findUserByLogin(login: string) {
   const l = login.trim();
   if (l.includes("@")) return await get<User & { password_hash: string }>(`SELECT * FROM users WHERE email = ?`, l.toLowerCase());
-  return await get<User & { password_hash: string }>(`SELECT * FROM users WHERE phone = ?`, normalizePhone(l));
+  const phone = normalizePhone(l);
+  // Accounts made before numbers were normalised may still be stored with +977.
+  return await get<User & { password_hash: string }>(`SELECT * FROM users WHERE phone IN (?, ?) ORDER BY phone = ? DESC`, phone, `+977${phone}`, phone);
 }

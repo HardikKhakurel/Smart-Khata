@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { startTransition, useActionState, useRef, useState } from "react";
 import { ImagePlus, Store, Trash2 } from "lucide-react";
 import { createBusinessAction, updateBusinessAction } from "@/app/actions/business";
 import type { FormState } from "@/app/actions/auth";
@@ -52,7 +52,7 @@ function Fields({ b, f, step }: { b?: Partial<Business>; f: Record<string, strin
   return (
     <>
       <div className={clsx("space-y-4", !show(1) && "hidden")}>
-        <Field label="Shop or business name" error={f.name}><Input name="name" defaultValue={b?.name} placeholder="Laxmi Kirana Pasal" required autoFocus={step !== "all"} /></Field>
+        <Field label="Shop or business name" error={f.name}><Input name="name" defaultValue={b?.name} placeholder="Laxmi Kirana Pasal" maxLength={80} required autoFocus={step !== "all"} /></Field>
         <Field label="What kind of business?" error={f.category}>
           <Select name="category" defaultValue={b?.category ?? "kirana"}>{BUSINESS_CATEGORIES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}</Select>
         </Field>
@@ -60,8 +60,8 @@ function Fields({ b, f, step }: { b?: Partial<Business>; f: Record<string, strin
         <input type="hidden" name="remove_logo" value={removed ? "1" : "0"} />
       </div>
       <div className={clsx("space-y-4", !show(2) && "hidden")}>
-        <Field label={<>Address <Optional /></>}><Textarea name="address" defaultValue={b?.address ?? ""} placeholder="Ward 4, New Road, Pokhara" rows={2} /></Field>
-        <Field label={<>Tax number <span className="font-normal text-ink-500">(GSTIN / PAN / VAT, optional)</span></>} error={f.gstin}><Input name="gstin" defaultValue={b?.gstin ?? ""} placeholder="e.g. 601234567" /></Field>
+        <Field label={<>Address <Optional /></>}><Textarea name="address" defaultValue={b?.address ?? ""} placeholder="Ward 4, New Road, Pokhara" rows={2} maxLength={200} /></Field>
+        <Field label={<>Tax number <span className="font-normal text-ink-500">(GSTIN / PAN / VAT, optional)</span></>} error={f.gstin}><Input name="gstin" defaultValue={b?.gstin ?? ""} placeholder="e.g. 601234567" maxLength={20} /></Field>
       </div>
       <div className={clsx("space-y-4", !show(3) && "hidden")}>
         <div className="grid grid-cols-2 gap-3">
@@ -87,13 +87,31 @@ const STEPS = [
   { title: "How you work", body: "You can change these any time." },
 ];
 
+const FIELD_STEP: Record<string, number> = { name: 1, category: 1, logo: 1, address: 2, gstin: 2 };
+
 export function OnboardingForm() {
-  const [state, action] = useActionState<FormState, FormData>(createBusinessAction, undefined);
   const [step, setStep] = useState(1);
+  const [state, action, pending] = useActionState<FormState, FormData>(async (prev, fd) => {
+    const res = await createBusinessAction(prev, fd);
+    const bad = Object.keys(res?.fieldErrors ?? {});
+    // Go back to the page of the form that holds the problem, so it can be seen.
+    if (bad.length) setStep(Math.min(...bad.map((k) => FIELD_STEP[k] ?? 3)));
+    return res;
+  }, undefined);
+  const form = useRef<HTMLFormElement>(null);
+  function next() {
+    if (step === 1 && !(form.current!.elements.namedItem("name") as HTMLInputElement).reportValidity()) return;
+    setStep(step + 1);
+  }
   const f = state?.fieldErrors ?? {};
   const S = STEPS[step - 1];
   return (
-    <form action={action}>
+    <form
+      ref={form}
+      // Submitted by hand because React clears a form after its action, which would wipe the answers on an error.
+      onSubmit={(e) => { e.preventDefault(); const fd = new FormData(e.currentTarget); startTransition(() => action(fd)); }}
+      onKeyDown={(e) => { if (e.key === "Enter" && step < 3 && !e.nativeEvent.isComposing && e.target instanceof HTMLInputElement) { e.preventDefault(); next(); } }}
+    >
       <div className="mb-5"><h2 className="text-[22px] leading-tight font-semibold">{S.title}</h2><p className="text-ink-600">{S.body}</p></div>
       {state?.error && <div className="mb-4"><Alert>{state.error}</Alert></div>}
       <Fields f={f} step={step} />
@@ -101,11 +119,11 @@ export function OnboardingForm() {
       <div className="mt-2 flex items-center justify-between gap-3">
         {step > 1 ? <Button type="button" variant="ghost" onClick={() => setStep(step - 1)}>Back</Button> : <span />}
         {step < 3 ? (
-          <Button type="button" onClick={(e) => { const form = e.currentTarget.form!; const name = form.elements.namedItem("name") as HTMLInputElement; if (step === 1 && !name.reportValidity()) return; setStep(step + 1); }}>
+          <Button type="button" onClick={next}>
             Continue
           </Button>
         ) : (
-          <SubmitButton pendingText="Setting up…">Open my khata</SubmitButton>
+          <SubmitButton busy={pending} pendingText="Setting up…">Open my khata</SubmitButton>
         )}
       </div>
     </form>
