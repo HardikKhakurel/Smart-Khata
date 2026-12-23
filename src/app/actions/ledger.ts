@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireBusiness } from "@/lib/auth";
 import { audit, run, tx } from "@/lib/db";
-import { toPaisa, nowLocal, PAYMENT_METHODS } from "@/lib/format";
+import { SQL_NOW, toPaisa, nowLocal, PAYMENT_METHODS } from "@/lib/format";
 import {
   createParty, createTxn, deleteParty, editTxn, getParty, getTxn, logReminder, reverseTxn, setArchived, updateParty, type PartyType,
 } from "@/lib/ledger";
@@ -222,7 +222,7 @@ export async function createExpenseAction(_: TxnState, fd: FormData): Promise<Tx
   const at = d.spent_at ? (d.spent_at.length === 10 ? (d.spent_at === nowLocal().slice(0, 10) ? nowLocal() : `${d.spent_at} 12:00`) : d.spent_at.replace("T", " ").slice(0, 16)) : nowLocal();
   if (at.slice(0, 10) > nowLocal().slice(0, 10)) return { fieldErrors: { spent_at: "Date cannot be in the future" } };
   const id = await tx(async () => {
-    const id = Number((await run(`INSERT INTO expenses (business_id, category, amount, method, description, spent_at, created_by) VALUES (?,?,?,?,?,?,?)`, business.id, d.category, d.amount, d.method, d.description || null, at, user.id)).lastInsertRowid);
+    const id = Number((await run(`INSERT INTO expenses (business_id, category, amount, method, description, spent_at, created_by, created_at) VALUES (?,?,?,?,?,?,?,${SQL_NOW})`, business.id, d.category, d.amount, d.method, d.description || null, at, user.id)).lastInsertRowid);
     await audit({ businessId: business.id, entity: "expense", entityId: id, action: "create", after: { ...d, spent_at: at }, userId: user.id });
     return id;
   });

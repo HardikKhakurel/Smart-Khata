@@ -118,11 +118,15 @@ export function initials(name: string) {
     .join("");
 }
 
-/** Local "YYYY-MM-DD HH:MM" for now (the app runs on the shop's own computer). */
+// Nepal is UTC+5:45 all year, with no daylight saving.
+const NEPAL_OFFSET_MIN = 345;
+
+/** SQL for the current Nepal time. Hosted servers and databases run on UTC, so "localtime" is wrong there. */
+export const SQL_NOW = `datetime('now','+${NEPAL_OFFSET_MIN} minutes')`;
+
+/** "YYYY-MM-DD HH:MM" in Nepal, whatever clock the server or the visitor's device is set to. */
 export function nowLocal() {
-  const d = new Date();
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+  return new Date(Date.now() + NEPAL_OFFSET_MIN * 60000).toISOString().slice(0, 16).replace("T", " ");
 }
 export function todayLocal() {
   return nowLocal().slice(0, 10);

@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import type { Client, InStatement, Transaction } from "@libsql/client/web";
+import { SQL_NOW } from "./format";
 
 /** Accepts the names the Turso Vercel integration may inject, as well as our own. */
 const env = process.env;
@@ -203,8 +204,8 @@ export async function audit(input: {
   userId?: number | null;
 }) {
   await run(
-    `INSERT INTO audit_log (business_id, entity, entity_id, action, before_json, after_json, reason, user_id)
-     VALUES (?,?,?,?,?,?,?,?)`,
+    `INSERT INTO audit_log (business_id, entity, entity_id, action, before_json, after_json, reason, user_id, created_at)
+     VALUES (?,?,?,?,?,?,?,?,${SQL_NOW})`,
     input.businessId,
     input.entity,
     input.entityId,
