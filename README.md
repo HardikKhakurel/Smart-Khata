@@ -87,4 +87,4 @@ Billing and invoices, products and inventory, and reports are next.
 
 ---
 
-Built by **Software's For You**.
+**Software's For You** by Hardik Khakurel.

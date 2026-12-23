@@ -72,7 +72,7 @@ export default async function Home() {
         {!user && <Link href="/signup" className={btn("primary", "lg", "mt-12")}>Start your khata</Link>}
       </section>
 
-      <footer className="border-t border-ink-200"><div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-7 text-ink-600 lg:px-8"><Logo size={28} /><p>Built by Software&apos;s For You</p></div></footer>
+      <footer className="border-t border-ink-200"><div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-7 text-ink-600 lg:px-8"><Logo size={28} /><p>Software&apos;s For You by Hardik Khakurel</p></div></footer>
     </div>
   );
 }
